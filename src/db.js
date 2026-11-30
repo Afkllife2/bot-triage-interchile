@@ -1,7 +1,7 @@
 const { Pool } = require('pg');
 const fs = require('fs');
 const path = require('path');
-const { calcularCotizacionBorrador } = require('./cotizador');
+const { calcularCotizacionBorrador, normalizarCantidadEquipos } = require('./cotizador');
 const {
   ESTADOS_REUNION_VALIDOS,
   fechaHoyChile,
@@ -47,6 +47,7 @@ const ESTADOS_VALIDOS = new Set(['en_proceso', 'derivado', 'agendado', 'resuelto
 
 let schemaEnsured = false;
 let reunionesSchemaEnsured = false;
+let botStateSchemaEnsured = false;
 
 /**
  * Asegura de forma idempotente las columnas de Sprint 3 y KRON2-152 en `casos_triage`.
@@ -60,9 +61,44 @@ async function ensureSchema(client) {
       ADD COLUMN IF NOT EXISTS cotizacion_neto INTEGER NULL,
       ADD COLUMN IF NOT EXISTS cotizacion_iva INTEGER NULL,
       ADD COLUMN IF NOT EXISTS cotizacion_total INTEGER NULL,
-      ADD COLUMN IF NOT EXISTS catalogo_verificado BOOLEAN DEFAULT FALSE;
+      ADD COLUMN IF NOT EXISTS catalogo_verificado BOOLEAN DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS cantidad_equipos INTEGER DEFAULT 1,
+      ADD COLUMN IF NOT EXISTS equipo_capacidad TEXT NULL,
+      ADD COLUMN IF NOT EXISTS subtipo_mantencion TEXT NULL;
   `);
   schemaEnsured = true;
+}
+
+/**
+ * Asegura las tablas de memoria conversacional persistente y deduplicación de webhooks
+ * en `public` con Row-Level Security (RLS) activado para aislarlas de Data API pública.
+ */
+async function ensureBotStateSchema(client) {
+  if (botStateSchemaEnsured) return;
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS public.conversaciones_bot (
+      telefono TEXT PRIMARY KEY,
+      mensajes JSONB NOT NULL DEFAULT '[]'::jsonb,
+      derivado BOOLEAN NOT NULL DEFAULT FALSE,
+      ultima_actividad TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    ALTER TABLE public.conversaciones_bot ENABLE ROW LEVEL SECURITY;
+    CREATE INDEX IF NOT EXISTS idx_conversaciones_bot_ultima_actividad
+      ON public.conversaciones_bot (ultima_actividad DESC);
+
+    CREATE TABLE IF NOT EXISTS public.webhook_mensajes_procesados (
+      clave_dedupe TEXT PRIMARY KEY,
+      wamid TEXT NOT NULL,
+      telefono TEXT NULL,
+      recibido_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      expira_at TIMESTAMPTZ NOT NULL DEFAULT (CURRENT_TIMESTAMP + INTERVAL '15 minutes')
+    );
+    ALTER TABLE public.webhook_mensajes_procesados ENABLE ROW LEVEL SECURITY;
+    CREATE INDEX IF NOT EXISTS idx_webhook_mensajes_expira_at
+      ON public.webhook_mensajes_procesados (expira_at);
+  `);
+  botStateSchemaEnsured = true;
 }
 
 /**
@@ -134,6 +170,11 @@ function normalizarTicketRow(row) {
     cotizacion_iva: typeof row.cotizacion_iva === 'number' ? row.cotizacion_iva : null,
     cotizacion_total: typeof row.cotizacion_total === 'number' ? row.cotizacion_total : null,
     catalogo_verificado: Boolean(row.catalogo_verificado),
+    ...(Number(row.cantidad_equipos) > 1 ? { cantidad_equipos: Number(row.cantidad_equipos) } : {}),
+    ...(row.equipo_capacidad ? { equipo_capacidad: row.equipo_capacidad } : {}),
+    ...(row.subtipo_mantencion && row.subtipo_mantencion !== 'No especificado'
+      ? { subtipo_mantencion: row.subtipo_mantencion }
+      : {}),
   };
 }
 
@@ -236,13 +277,25 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
     }
 
     const estadoCaso = ficha.requiere_derivacion ? 'derivado' : 'en_proceso';
+    const cantidadEquipos = normalizarCantidadEquipos(ficha.cantidad_equipos);
+    const equipoCapacidad =
+      typeof ficha.equipo_capacidad === 'string' && ficha.equipo_capacidad.trim()
+        ? ficha.equipo_capacidad.trim()
+        : null;
+    const subtipoMantencion =
+      typeof ficha.subtipo_mantencion === 'string' && ficha.subtipo_mantencion.trim()
+        ? ficha.subtipo_mantencion.trim()
+        : null;
 
     // Calcular borrador de cotización referencial (HU-05 / AAI-25)
     const cotizacion = calcularCotizacionBorrador({
       tipo_solicitud: ficha.tipo_solicitud,
       equipo_tipo: ficha.equipo_tipo,
+      equipo_capacidad: equipoCapacidad,
+      subtipo_mantencion: subtipoMantencion,
       equipo_marca: ficha.equipo_marca,
       prioridad: ficha.prioridad,
+      cantidad_equipos: cantidadEquipos,
     });
     const cotNeto = cotizacion ? cotizacion.subtotal_neto : null;
     const cotIva = cotizacion ? cotizacion.iva : null;
@@ -279,8 +332,11 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
             cotizacion_iva = $11,
             cotizacion_total = $12,
             catalogo_verificado = $13,
+            cantidad_equipos = $14,
+            equipo_capacidad = COALESCE(NULLIF($15, ''), equipo_capacidad),
+            subtipo_mantencion = COALESCE(NULLIF($16, 'No especificado'), subtipo_mantencion),
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = $14
+        WHERE id = $17
         RETURNING id
       `;
       const resUpdate = await client.query(updateCaso, [
@@ -297,6 +353,9 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
         cotIva,
         cotTotal,
         catalogoVerificado,
+        cantidadEquipos,
+        equipoCapacidad || '',
+        subtipoMantencion || 'No especificado',
         idExistente,
       ]);
       casoId = resUpdate.rows[0].id;
@@ -318,8 +377,11 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
           cotizacion_iva,
           cotizacion_total,
           catalogo_verificado,
+          cantidad_equipos,
+          equipo_capacidad,
+          subtipo_mantencion,
           updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, CURRENT_TIMESTAMP)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP)
         RETURNING id
       `;
       const valuesCaso = [
@@ -337,6 +399,9 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
         cotIva,
         cotTotal,
         catalogoVerificado,
+        cantidadEquipos,
+        equipoCapacidad,
+        subtipoMantencion,
       ];
       const resCaso = await client.query(queryCaso, valuesCaso);
       casoId = resCaso.rows[0].id;
@@ -376,7 +441,10 @@ const BASE_SELECT_TICKETS = `
     ct.cotizacion_neto,
     ct.cotizacion_iva,
     ct.cotizacion_total,
-    ct.catalogo_verificado
+    ct.catalogo_verificado,
+    ct.cantidad_equipos,
+    ct.equipo_capacidad,
+    ct.subtipo_mantencion
   FROM casos_triage ct
   LEFT JOIN clientes cl ON ct.cliente_id = cl.id
 `;
@@ -937,9 +1005,122 @@ async function cerrarCasosEnProcesoPorTelefono(telefonoCliente) {
   }
 }
 
+/**
+ * Recupera el estado conversacional persistido para un teléfono si existe en Postgres.
+ * Retorna null si no existe registro o si la consulta falla (falla abierta sin romper RAM).
+ */
+async function obtenerEstadoConversacion(telefono) {
+  if (!telefono) return null;
+  let client;
+  try {
+    client = await pool.connect();
+    await ensureBotStateSchema(client);
+    const res = await client.query(
+      `SELECT mensajes, derivado, ultima_actividad
+       FROM public.conversaciones_bot
+       WHERE telefono = $1
+       LIMIT 1`,
+      [String(telefono)]
+    );
+    if (res.rows.length === 0) return null;
+    const row = res.rows[0];
+    return {
+      mensajes: Array.isArray(row.mensajes) ? row.mensajes : [],
+      derivado: Boolean(row.derivado),
+      ultima_actividad: row.ultima_actividad ? new Date(row.ultima_actividad).getTime() : Date.now(),
+    };
+  } catch (error) {
+    logError('db.obtenerEstadoConversacion', error);
+    return null;
+  } finally {
+    if (client) client.release();
+  }
+}
+
+/**
+ * Persiste o actualiza (UPSERT) la memoria de conversación y bandera de derivación.
+ */
+async function guardarEstadoConversacion(telefono, { mensajes = [], derivado = false } = {}) {
+  if (!telefono) return false;
+  let client;
+  try {
+    client = await pool.connect();
+    await ensureBotStateSchema(client);
+    await client.query(
+      `INSERT INTO public.conversaciones_bot (telefono, mensajes, derivado, ultima_actividad, updated_at)
+       VALUES ($1, $2::jsonb, $3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+       ON CONFLICT (telefono) DO UPDATE SET
+         mensajes = EXCLUDED.mensajes,
+         derivado = EXCLUDED.derivado,
+         ultima_actividad = CURRENT_TIMESTAMP,
+         updated_at = CURRENT_TIMESTAMP`,
+      [String(telefono), JSON.stringify(Array.isArray(mensajes) ? mensajes : []), Boolean(derivado)]
+    );
+    return true;
+  } catch (error) {
+    logError('db.guardarEstadoConversacion', error);
+    return false;
+  } finally {
+    if (client) client.release();
+  }
+}
+
+/**
+ * Elimina el historial y estado de derivación persistido de un teléfono (usado en `/reset`).
+ */
+async function limpiarEstadoConversacion(telefono) {
+  if (!telefono) return false;
+  let client;
+  try {
+    client = await pool.connect();
+    await ensureBotStateSchema(client);
+    await client.query('DELETE FROM public.conversaciones_bot WHERE telefono = $1', [String(telefono)]);
+    return true;
+  } catch (error) {
+    logError('db.limpiarEstadoConversacion', error);
+    return false;
+  } finally {
+    if (client) client.release();
+  }
+}
+
+/**
+ * Registra atómicamente una clave de deduplicación de webhook WhatsApp (`wamid` + hash).
+ * Retorna `true` si es nueva (o expirada) y debe procesarse; `false` si es un reintento duplicado.
+ */
+async function registrarMensajeWebhookSiNuevo(claveDedupe, { wamid = '', telefono = null, ttlSegundos = 900 } = {}) {
+  if (!claveDedupe) return true;
+  const ttlSec = Math.max(60, Math.min(Number(ttlSegundos) || 900, 86400));
+  let client;
+  try {
+    client = await pool.connect();
+    await ensureBotStateSchema(client);
+    const res = await client.query(
+      `INSERT INTO public.webhook_mensajes_procesados (clave_dedupe, wamid, telefono, recibido_at, expira_at)
+       VALUES ($1, $2, $3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + ($4::text || ' seconds')::interval)
+       ON CONFLICT (clave_dedupe) DO UPDATE SET
+         recibido_at = CURRENT_TIMESTAMP,
+         expira_at = EXCLUDED.expira_at
+       WHERE public.webhook_mensajes_procesados.expira_at < CURRENT_TIMESTAMP
+       RETURNING clave_dedupe`,
+      [String(claveDedupe), String(wamid || ''), telefono ? String(telefono) : null, String(ttlSec)]
+    );
+    return res.rowCount > 0;
+  } catch (error) {
+    logError('db.registrarMensajeWebhookSiNuevo', error);
+    return true;
+  } finally {
+    if (client) client.release();
+  }
+}
+
 module.exports = {
   guardarCasoTriage,
   cerrarCasosEnProcesoPorTelefono,
+  obtenerEstadoConversacion,
+  guardarEstadoConversacion,
+  limpiarEstadoConversacion,
+  registrarMensajeWebhookSiNuevo,
   getTicketsDashboard,
   getTicketsPaginados,
   getTicketById,

@@ -16,8 +16,29 @@
 
 const fs = require('fs');
 const path = require('path');
-const { validarMarca, validarTipoEquipo, validarRepuesto } = require('./kronos');
+const {
+  validarMarca,
+  validarTipoEquipo,
+  validarRepuesto,
+  normalizarTextoCatalogo,
+  MARCAS_VALIDAS,
+  TIPOS_EQUIPO_VALIDOS,
+  REPUESTOS_VALIDOS,
+} = require('./kronos');
 const { registrarEventoArnes } = require('./metricsStore');
+
+// Palabras de redacción común en español (no son nombres de repuestos inventados)
+const PALABRAS_CONTEXTO_NO_REPUESTO = new Set([
+  'necesita', 'necesito', 'requiere', 'cambio', 'cambiar', 'reemplazo', 'reemplazar',
+  'repuesto', 'repuestos', 'pieza', 'piezas', 'parte', 'partes', 'componente', 'componentes',
+  'reparar', 'reparacion', 'revisar', 'revision', 'chequeo', 'diagnostico', 'mantencion',
+  'instalacion', 'cliente', 'equipo', 'equipos', 'sistema', 'unidad', 'problema', 'falla',
+  'urgente', 'urgentemente', 'emergencia', 'posible', 'solicita', 'solicitado', 'original',
+  'nuevo', 'nueva', 'viejo', 'vieja', 'danado', 'danada', 'averiado', 'quemado', 'quemada',
+  'roto', 'rota', 'sucio', 'sucia', 'ruido', 'goteo', 'gotera', 'enfria', 'calienta',
+  'funciona', 'enciende', 'apaga', 'marca', 'modelo', 'codigo', 'serie', 'visita', 'tecnico',
+  'tecnica', 'disponibilidad', 'oficina', 'local', 'clinica', 'sucursal', 'comuna',
+]);
 
 // ============================================================
 // 📝 Logger de alucinaciones detectadas (sin exponer secretos)
@@ -37,6 +58,23 @@ function logAlucinacion(ficha, motivo, campoAfectado, valorOriginal) {
   fs.mkdirSync(path.dirname(LOG_PATH), { recursive: true });
   fs.appendFile(LOG_PATH, line, () => {});
   console.warn(`⚠️ [HU-21 Arnés] ALUCINACIÓN O DATO NO VERIFICADO — ${motivo}: "${valorOriginal}"`);
+}
+
+/**
+ * Extrae las palabras pertenecientes a frases válidas de repuestos presentes en el síntoma
+ * (por ejemplo "filtro de aire" o "gas refrigerante") para no marcarlas individualmente.
+ */
+function palabrasEnFrasesRepuestoValidas(sintomaNorm) {
+  const palabrasValidas = new Set();
+  for (const rep of REPUESTOS_VALIDOS) {
+    const repNorm = normalizarTextoCatalogo(rep);
+    if (repNorm && sintomaNorm.includes(repNorm)) {
+      for (const p of repNorm.split(/\s+/)) {
+        palabrasValidas.add(p);
+      }
+    }
+  }
+  return palabrasValidas;
 }
 
 // ============================================================
@@ -68,6 +106,8 @@ async function validarFichaConKronos(ficha) {
       fichaCorregida.equipo_marca = '[dato por confirmar]'; // CA-2
       valido = false;
       motivo = 'marca_no_encontrada';
+    } else if (resultMarca.marcaSugerida) {
+      fichaCorregida.equipo_marca = resultMarca.marcaSugerida;
     }
   }
 
@@ -85,28 +125,47 @@ async function validarFichaConKronos(ficha) {
         valido = false;
         motivo = 'tipo_equipo_no_encontrado';
       }
+    } else if (resultTipo.tipoSugerido && ficha.equipo_tipo.trim().split(/\s+/).length === 1) {
+      fichaCorregida.equipo_tipo = resultTipo.tipoSugerido;
     }
   }
 
   // --- CA-1: Detectar repuestos alucinados en el síntoma/observación ---
-  if (ficha.sintoma_observacion && ficha.sintoma_observacion.trim() !== '') {
-    const palabras = ficha.sintoma_observacion.split(/\s+/);
-    for (const palabra of palabras) {
-      if (palabra.length > 5) {
-        const resultRepuesto = await validarRepuesto(palabra);
-        if (!resultRepuesto.existe && /\b(repuesto|pieza|parte|componente)s?\b/i.test(ficha.sintoma_observacion)) {
-          todosVerificadosPorKronosOficial = false;
-          logAlucinacion(ficha, 'repuesto_no_encontrado', 'sintoma_observacion', palabra);
-          fichaCorregida.sintoma_observacion = ficha.sintoma_observacion.replace(
-            palabra,
-            '[repuesto por confirmar]'
-          );
-          if (valido) {
-            valido = false;
-            motivo = 'repuesto_no_encontrado';
-          }
-          break;
+  if (
+    ficha.sintoma_observacion &&
+    ficha.sintoma_observacion.trim() !== '' &&
+    /\b(repuesto|repuestos|pieza|piezas|parte|partes|componente|componentes)\b/i.test(ficha.sintoma_observacion)
+  ) {
+    const sintomaNorm = normalizarTextoCatalogo(ficha.sintoma_observacion);
+    const palabrasFraseRepuesto = palabrasEnFrasesRepuestoValidas(sintomaNorm);
+    const palabrasRaw = ficha.sintoma_observacion.split(/\s+/);
+
+    for (const palabraRaw of palabrasRaw) {
+      const palabraLimpia = palabraRaw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+      const palabraNorm = normalizarTextoCatalogo(palabraLimpia);
+      if (!palabraLimpia || palabraNorm.length <= 5) continue;
+      if (
+        PALABRAS_CONTEXTO_NO_REPUESTO.has(palabraNorm) ||
+        palabrasFraseRepuesto.has(palabraNorm) ||
+        MARCAS_VALIDAS.has(palabraNorm) ||
+        TIPOS_EQUIPO_VALIDOS.has(palabraNorm)
+      ) {
+        continue;
+      }
+
+      const resultRepuesto = await validarRepuesto(palabraLimpia);
+      if (!resultRepuesto.existe) {
+        todosVerificadosPorKronosOficial = false;
+        logAlucinacion(ficha, 'repuesto_no_encontrado', 'sintoma_observacion', palabraLimpia);
+        fichaCorregida.sintoma_observacion = ficha.sintoma_observacion.replace(
+          palabraLimpia,
+          '[repuesto por confirmar]'
+        );
+        if (valido) {
+          valido = false;
+          motivo = 'repuesto_no_encontrado';
         }
+        break;
       }
     }
   }

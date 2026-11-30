@@ -408,4 +408,44 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     mockQuery.mockResolvedValueOnce({ rowCount: 1 });
     expect(await db.cerrarCasosEnProcesoPorTelefono('56964361272')).toBe(1);
   });
+
+  test('Persistencia conversacional y dedupe en Postgres crean tablas con RLS y operan en UPSERT/DELETE', async () => {
+    mockQuery
+      .mockResolvedValueOnce({}) // ensureBotStateSchema (corre 1 vez)
+      .mockResolvedValueOnce({
+        rows: [{
+          mensajes: [{ role: 'human', content: 'Hola, Split Daikin' }],
+          derivado: false,
+          ultima_actividad: '2026-11-29T20:00:00.000Z',
+        }],
+      });
+
+    const recuperado = await db.obtenerEstadoConversacion('56912340000');
+    expect(recuperado).toEqual({
+      mensajes: [{ role: 'human', content: 'Hola, Split Daikin' }],
+      derivado: false,
+      ultima_actividad: new Date('2026-11-29T20:00:00.000Z').getTime(),
+    });
+    const ddlQuery = String(mockQuery.mock.calls[0][0]);
+    expect(ddlQuery).toContain('public.conversaciones_bot');
+    expect(ddlQuery).toContain('public.webhook_mensajes_procesados');
+    expect(ddlQuery).toContain('ENABLE ROW LEVEL SECURITY');
+
+    mockQuery.mockResolvedValueOnce({});
+    const saved = await db.guardarEstadoConversacion('56912340000', {
+      mensajes: [{ role: 'human', content: 'Hola' }, { role: 'ai', content: 'Buenas' }],
+      derivado: true,
+    });
+    expect(saved).toBe(true);
+    expect(String(mockQuery.mock.calls.at(-1)[0])).toContain('ON CONFLICT (telefono) DO UPDATE');
+
+    mockQuery.mockResolvedValueOnce({});
+    expect(await db.limpiarEstadoConversacion('56912340000')).toBe(true);
+
+    // Dedupe de webhook: 1a entrega rowCount=1 -> true, reintento rowCount=0 -> false
+    mockQuery.mockResolvedValueOnce({ rowCount: 1 });
+    expect(await db.registrarMensajeWebhookSiNuevo('wamid.1:abcd', { wamid: 'wamid.1', telefono: '56912340000' })).toBe(true);
+    mockQuery.mockResolvedValueOnce({ rowCount: 0 });
+    expect(await db.registrarMensajeWebhookSiNuevo('wamid.1:abcd', { wamid: 'wamid.1', telefono: '56912340000' })).toBe(false);
+  });
 });
