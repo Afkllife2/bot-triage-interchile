@@ -112,8 +112,19 @@ function generarFichaCotizacionPDF(ticket = {}) {
   const comuna = ticket.sucursal_comuna || ticket.comuna || 'Por confirmar';
   const direccion = ticket.sucursal_direccion || ticket.direccion || 'Por confirmar';
 
-  const motivo = ticket.motivo_principal || ticket.tipo_solicitud || 'Otra Consulta';
-  const equipoTipo = ticket.equipo_tipo || 'Por confirmar';
+  const motivoBase = ticket.motivo_principal || ticket.tipo_solicitud || 'Otra Consulta';
+  const subtipoMantencion = ticket.subtipo_mantencion && ticket.subtipo_mantencion !== 'No especificado'
+    ? ticket.subtipo_mantencion
+    : '';
+  const motivo = subtipoMantencion ? `${motivoBase} (${subtipoMantencion})` : motivoBase;
+  const equipoTipoBase = ticket.equipo_tipo || 'Por confirmar';
+  const equipoCapacidad = ticket.equipo_capacidad ? String(ticket.equipo_capacidad).trim() : '';
+  const cantidadEquipos =
+    Number.isInteger(Number(ticket.cantidad_equipos)) && Number(ticket.cantidad_equipos) > 1
+      ? Math.min(Number(ticket.cantidad_equipos), 100)
+      : 1;
+  const equipoConCapacidad = equipoCapacidad ? `${equipoTipoBase} · ${equipoCapacidad}` : equipoTipoBase;
+  const equipoTipo = cantidadEquipos > 1 ? `${equipoConCapacidad} (x${cantidadEquipos})` : equipoConCapacidad;
   const equipoMarca = ticket.equipo_marca || 'Por confirmar';
   const sintoma = ticket.sintoma_observacion || 'Sin observaciones adicionales';
   const prioridad = ticket.prioridad_sugerida || ticket.prioridad || 'Normal';
@@ -126,10 +137,13 @@ function generarFichaCotizacionPDF(ticket = {}) {
   let conceptoTarifa = `Servicio referencial: ${motivo} (${equipoTipo})`;
 
   const calculada = calcularCotizacionBorrador({
-    motivo_principal: motivo,
-    equipo_tipo: equipoTipo,
+    motivo_principal: motivoBase,
+    equipo_tipo: equipoTipoBase,
+    equipo_capacidad: equipoCapacidad,
+    subtipo_mantencion: subtipoMantencion,
     equipo_marca: equipoMarca,
     prioridad_sugerida: prioridad,
+    cantidad_equipos: cantidadEquipos,
   });
   if (calculada) {
     if (calculada.items && calculada.items[0] && calculada.items[0].descripcion) {
@@ -142,7 +156,9 @@ function generarFichaCotizacionPDF(ticket = {}) {
     }
   }
 
-  const esProyectoComplejo = /proyecto\s+comercial/i.test(motivo);
+  const esProyectoComplejo =
+    /proyecto\s+comercial|instalaci[oó]n|cotizaci[oó]n|arriendo/i.test(motivoBase) ||
+    /reparaci[oó]n/i.test(subtipoMantencion);
   const tieneDatoPorConfirmar =
     /dato por confirmar/i.test(equipoTipo) ||
     /dato por confirmar/i.test(equipoMarca) ||

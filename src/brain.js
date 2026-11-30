@@ -3,6 +3,7 @@ const { ChatGoogleGenerativeAI } = require('@langchain/google-genai');
 const { HumanMessage, AIMessage, SystemMessage } = require('@langchain/core/messages');
 const { z } = require('zod');
 const { fechaHoyChile } = require('./agenda');
+const db = require('./db');
 
 // ==========================================
 // 🧠 MOTOR IA — NÚCLEO DEL SISTEMA
@@ -38,10 +39,28 @@ const FichaTriage = z.object({
     .describe("Dirección exacta si la provee. Si no lo dice, dejar vacío."),
   equipo_tipo: z
     .string()
-    .describe("El tipo o capacidad del equipo (Ej: Split 24.000 BTU, Cassette, Cortina de aire). Si no lo sabe, dejar vacío."),
+    .describe("El tipo de equipo o sistema (Ej: Split muro, Ventana, Portátil, Multisplit 2 interiores, Multisplit 3 interiores, Cassette, Equipo 360, Piso-Cielo, Ducto, Unidad interior VRV/VRF, Unidad exterior VRV/VRF, Fan coil accesible, Fan coil oculto, Split enfriado por agua, Close Control, Rooftop, UMA, Chiller aire, Chiller agua, Chiller centrífugo, Dry cooler, Torre de enfriamiento, Extractor, Inyector, Cortina de aire, Recuperador de calor, Bomba recirculadora, Tablero eléctrico, Control centralizado). Si no lo sabe, dejar vacío."),
+  equipo_capacidad: z
+    .string()
+    .optional()
+    .default('')
+    .describe("Capacidad térmica o rango del equipo si lo menciona (Ej: '18.000 BTU', '10 TR', '25 TR', '40 TR', '120 TR', '2 interiores', '3 interiores', 'Varias secciones', 'Industrial' o 'Pequeño'). Si no lo sabe, dejar vacío."),
   equipo_marca: z
     .string()
-    .describe("La marca del equipo y el modelo específico si el cliente lo menciona (Ej: 'Samsung', 'Samsung WindFree', 'LG DualCool', 'Anwo'). Si el cliente menciona un modelo específico junto a la marca, inclúyelo aquí tal cual lo escribió. Si no la sabe, dejar vacío."),
+    .describe("La marca (y modelo solo si el cliente lo menciona espontáneamente, ej. 'Samsung', 'Daikin'). Es opcional para cotizar mano de obra. Si no la sabe, dejar vacío."),
+  subtipo_mantencion: z
+    .enum(['Preventiva', 'Correctiva', 'Reparación', 'No especificado'])
+    .optional()
+    .default('No especificado')
+    .describe("Solo para Mantención / Falla Técnica: 'Preventiva' si el equipo opera normal y requiere aseo/chequeo semestral; 'Correctiva' si tiene anomalía menor operativa (ej. falta gas); 'Reparación' si requiere cambio o arreglo de componente (ej. compresor dañado). Usar 'No especificado' si no aplica."),
+  cantidad_equipos: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .default(1)
+    .describe("Cantidad de equipos solicitados en el servicio (ej: 3 si pide 'para 3 equipos Split'). Usar 1 por defecto si no especifica cantidad múltiple."),
   sintoma_observacion: z
     .string()
     .describe("Resumen breve del problema o motivo."),
@@ -110,10 +129,14 @@ Tu trabajo en cada turno:
 REGLAS IMPORTANTES:
 - Si el cliente ya dio su nombre antes, NO volver a preguntarlo.
 - Si ya dio el equipo, NO volver a preguntarlo.
+- CANTIDAD DE EQUIPOS: si el cliente pide servicio o cotización para más de un equipo (ej. "3 equipos Split", "dos cassette"), extrae ese número entero en cantidad_equipos; de lo contrario usa 1.
 - Solo marcar prioridad 'Alta' si hay interrupción crítica de servicio o urgencia explícita.
-- CONSULTA DE EQUIPO (MARCA Y MODELO):
-  * Cuando el cliente solicite Mantención o Falla Técnica y aún no haya indicado el equipo, pregúntale por el tipo de equipo, la marca y dile que si conoce el modelo específico aún mejor (ej: "¿Me podrías indicar el tipo de equipo, la marca y, si conoces el modelo, aún mejor?").
-  * Si el cliente menciona tanto la marca como el modelo, guarda ambos juntos en el campo equipo_marca (ej: "Samsung WindFree" o la marca y modelo que haya escrito).
+- CONSULTA DE EQUIPO Y ALCANCE REAL INTERCHILE (Tarifario oficial InterChile):
+  * En InterChile Clima SpA la mano de obra preventiva NO depende del modelo exacto, sino de: 1) Tipo de equipo/sistema (Domiciliarios: Split muro, Ventana, Portátil, Multisplit 2 o 3 interiores; Comerciales: Cassette / Equipo 360, Piso-Cielo, Ducto, VRV/VRF interior o exterior, Fan coil accesible/oculto, Split por agua, Close Control; Industriales: Rooftop, UMA compacta/industrial, Chiller aire/agua/centrífugo, Dry cooler, Torre de enfriamiento; Ventilación/Control: Extractor/inyector, Cortina de aire, Recuperador de calor, Bomba recirculadora, Tablero eléctrico, Control centralizado), 2) Capacidad (TR o BTU, importante sobre todo en Rooftop y Chillers) y 3) Comuna (logística/traslados).
+  * Cuando el cliente pida Mantención o Falla Técnica y falten datos del equipo, pregúntale por el tipo de equipo, capacidad aproximada (BTU o TR, o si es residencial/comercial) y marca opcional si la conoce. Si pregunta por VRV/VRF aclara si es unidad interior o exterior; si es Fan coil si es accesible u oculto; si es Rooftop o Chiller pregunta las toneladas (TR) o BTU.
+  * Además, en mantención distingue si el equipo está operativo para mantención preventiva (subtipo_mantencion: 'Preventiva') o si presenta falla/reparación (subtipo_mantencion: 'Correctiva' o 'Reparación').
+  * POLÍTICA DE PRECIOS CERRADOS (Opción A fiel al negocio): solo existe tarifario referencial de mano de obra preventiva programada (y visita técnica diagnóstica). En Reparación (cambio de componentes/compresor), Instalación, Suministro/Cotización de equipos nuevos, Arriendo, Rooftop > 50 TR o Proyectos Comerciales, NUNCA inventes precios cerrados: explica que el valor queda sujeto a evaluación técnica en terreno y factibilidad (insumos, repuestos, refrigerante, traslados y alzahombre se cotizan aparte).
+  * Si menciona marca o modelo espontáneamente, guárdalo en equipo_marca, y guarda capacidad/TR/BTU en equipo_capacidad.
 - PROTOCOLO DE DERIVACIÓN Y PRE-CALIFICACIÓN COMERCIAL (Feedback de Benjamín):
   * Si el cliente selecciona "Proyecto Comercial", solicita cotización o arriendo para empresas, o pide hablar con un ejecutivo, NO debes derivarlo de inmediato en frío si aún no tienes contexto.
   * Primero recopila el contexto mínimo esencial para el ejecutivo:
@@ -155,6 +178,73 @@ const llm = new ChatGoogleGenerativeAI({
 const llmEstructurado = llm.withStructuredOutput(FichaTriage);
 
 /**
+ * Determina si se debe sincronizar el historial de conversación con Postgres/Supabase.
+ * Desactivado por defecto en unit tests Jest salvo opt-in explícito (`ENABLE_DB_MEMORY_IN_TEST=true`).
+ */
+function debeUsarMemoriaPersistente() {
+  if (process.env.ENABLE_DB_MEMORY_IN_TEST === 'true') return true;
+  if (process.env.JEST_WORKER_ID) return false;
+  return Boolean(process.env.DATABASE_URL);
+}
+
+function serializarMensajes(mensajes) {
+  return (Array.isArray(mensajes) ? mensajes : [])
+    .slice(-MAX_MENSAJES_HISTORIAL)
+    .map((m) => ({
+      role: m instanceof HumanMessage || m?._getType?.() === 'human' ? 'human' : 'ai',
+      content: typeof m?.content === 'string' ? m.content : String(m?.content || ''),
+    }));
+}
+
+function deserializarMensajes(mensajesRaw) {
+  return (Array.isArray(mensajesRaw) ? mensajesRaw : [])
+    .slice(-MAX_MENSAJES_HISTORIAL)
+    .filter((m) => m && typeof m.content === 'string' && m.content.trim() !== '')
+    .map((m) => (m.role === 'human' ? new HumanMessage(m.content) : new AIMessage(m.content)));
+}
+
+/**
+ * Si el teléfono no está en RAM tras un reinicio/redeploy, hidrata su contexto desde Postgres.
+ */
+async function hidratarContextoDesdeBd(telefono) {
+  if (conversaciones.has(telefono) || clientesDerivados.has(telefono)) return;
+  if (!debeUsarMemoriaPersistente() || typeof db.obtenerEstadoConversacion !== 'function') return;
+
+  try {
+    const estado = await conTimeout(db.obtenerEstadoConversacion(telefono), 1500);
+    if (!estado) return;
+
+    const antiguedadMs = Date.now() - Number(estado.ultima_actividad || 0);
+    if (antiguedadMs > TIEMPO_EXPIRACION_MS) return;
+
+    if (estado.derivado) {
+      clientesDerivados.add(telefono);
+      return;
+    }
+
+    const mensajesHidratados = deserializarMensajes(estado.mensajes);
+    if (mensajesHidratados.length > 0) {
+      conversaciones.set(telefono, {
+        mensajes: mensajesHidratados,
+        ultimaActividad: estado.ultima_actividad || Date.now(),
+      });
+      console.log(`💾 Historial restaurado desde BD para: ${telefono} (${mensajesHidratados.length / 2} turno(s))`);
+    }
+  } catch (err) {
+    console.warn(`⚠️ No se pudo hidratar memoria desde BD para ${telefono}: ${err.message}`);
+  }
+}
+
+async function persistirContextoEnBd(telefono, payload) {
+  if (!debeUsarMemoriaPersistente() || typeof db.guardarEstadoConversacion !== 'function') return;
+  try {
+    await conTimeout(db.guardarEstadoConversacion(telefono, payload), 1500);
+  } catch (err) {
+    console.warn(`⚠️ No se pudo persistir memoria en BD para ${telefono}: ${err.message}`);
+  }
+}
+
+/**
  * Obtiene o crea el contexto de conversación para un teléfono dado.
  */
 function obtenerContexto(telefono) {
@@ -178,6 +268,15 @@ function obtenerContexto(telefono) {
 }
 
 /**
+ * Verifica si un cliente se encuentra en estado derivado (incluyendo hidratación desde BD).
+ */
+async function estaClienteDerivado(telefono) {
+  if (!telefono) return false;
+  await hidratarContextoDesdeBd(telefono);
+  return clientesDerivados.has(telefono);
+}
+
+/**
  * Función principal del Motor IA.
  * @param {string} mensajeCliente - Texto del mensaje recibido
  * @param {string} telefono - Número de teléfono del cliente
@@ -189,19 +288,22 @@ async function extraerFichaTriage(mensajeCliente, telefono = 'test') {
   // Comando rápido para reiniciar sesión durante pruebas o demostraciones en vivo
   const textoLimpio = (mensajeCliente || '').trim().toLowerCase();
   if (textoLimpio === '/reset' || textoLimpio === 'reset' || textoLimpio === 'reiniciar') {
-    limpiarHistorial(telefono);
+    await limpiarHistorial(telefono);
     return {
       _noPersistir: true,
       _reiniciarSesionDb: true,
       tipo_solicitud: 'Otra Consulta',
       cliente_nombre: '', sucursal_comuna: '', sucursal_direccion: '',
-      equipo_tipo: '', equipo_marca: '', sintoma_observacion: 'Reinicio de sesión',
+      equipo_tipo: '', equipo_capacidad: '', equipo_marca: '', subtipo_mantencion: 'No especificado',
+      cantidad_equipos: 1, sintoma_observacion: 'Reinicio de sesión',
       prioridad: 'Normal', disponibilidad_cliente: '', tiene_fotos: false,
       requiere_derivacion: false,
       opciones_botones: [],
       respuesta_cliente: '🔄 Sesión reiniciada. ¡Hola! Bienvenido a InterChile Clima SpA. Cuéntame libremente qué equipo o servicio necesitas hoy (mantención, falla técnica, instalación, cotización o agendar reunión con Benjamín).',
     };
   }
+
+  await hidratarContextoDesdeBd(telefono);
 
   // HU-06 CA-3: Si el cliente ya fue derivado, responder con mensaje estático y no llamar a la IA
   if (clientesDerivados.has(telefono)) {
@@ -210,7 +312,8 @@ async function extraerFichaTriage(mensajeCliente, telefono = 'test') {
       _noPersistir: true,
       tipo_solicitud: 'Otra Consulta',
       cliente_nombre: '', sucursal_comuna: '', sucursal_direccion: '',
-      equipo_tipo: '', equipo_marca: '', sintoma_observacion: 'Mensaje post-derivación',
+      equipo_tipo: '', equipo_capacidad: '', equipo_marca: '', subtipo_mantencion: 'No especificado',
+      cantidad_equipos: 1, sintoma_observacion: 'Mensaje post-derivación',
       prioridad: 'Normal', disponibilidad_cliente: '', tiene_fotos: false,
       requiere_derivacion: false, opciones_botones: [],
       respuesta_cliente: MENSAJE_ESTATICO_DERIVADO,
@@ -239,6 +342,7 @@ async function extraerFichaTriage(mensajeCliente, telefono = 'test') {
       console.log(`🔀 Cliente derivado a humano. Silenciando futuros mensajes de: ${telefono}.`);
       clientesDerivados.add(telefono);
       conversaciones.delete(telefono);
+      await persistirContextoEnBd(telefono, { mensajes: [], derivado: true });
     } else {
       // Actualizar historial solo si no fue derivado
       ctx.mensajes.push(new HumanMessage(mensajeCliente));
@@ -247,6 +351,11 @@ async function extraerFichaTriage(mensajeCliente, telefono = 'test') {
       if (ctx.mensajes.length > MAX_MENSAJES_HISTORIAL) {
         ctx.mensajes = ctx.mensajes.slice(-MAX_MENSAJES_HISTORIAL);
       }
+
+      await persistirContextoEnBd(telefono, {
+        mensajes: serializarMensajes(ctx.mensajes),
+        derivado: false,
+      });
     }
 
     return ficha;
@@ -259,8 +368,8 @@ async function extraerFichaTriage(mensajeCliente, telefono = 'test') {
     return {
       tipo_solicitud: 'Otra Consulta',
       cliente_nombre: '', sucursal_comuna: '', sucursal_direccion: '',
-      equipo_tipo: '', equipo_marca: '',
-      sintoma_observacion: esTimeout ? 'Timeout de procesamiento' : 'Error de procesamiento',
+      equipo_tipo: '', equipo_capacidad: '', equipo_marca: '', subtipo_mantencion: 'No especificado',
+      cantidad_equipos: 1, sintoma_observacion: esTimeout ? 'Timeout de procesamiento' : 'Error de procesamiento',
       prioridad: 'Normal', disponibilidad_cliente: '', tiene_fotos: false,
       requiere_derivacion: false, opciones_botones: [],
       // HU-16 CA-1: Mensaje empático, no técnico
@@ -272,12 +381,23 @@ async function extraerFichaTriage(mensajeCliente, telefono = 'test') {
 }
 
 /**
- * Limpia manualmente el historial y el estado de derivación de un cliente.
+ * Limpia manualmente el historial y el estado de derivación de un cliente (RAM + BD).
  */
 function limpiarHistorial(telefono) {
   conversaciones.delete(telefono);
   clientesDerivados.delete(telefono);
   console.log(`🧹 Historial limpiado para: ${telefono}`);
+  if (debeUsarMemoriaPersistente() && typeof db.limpiarEstadoConversacion === 'function') {
+    return conTimeout(db.limpiarEstadoConversacion(telefono), 1500).catch((err) => {
+      console.warn(`⚠️ No se pudo limpiar memoria en BD para ${telefono}: ${err.message}`);
+    });
+  }
+  return Promise.resolve();
 }
 
-module.exports = { extraerFichaTriage, limpiarHistorial };
+module.exports = {
+  extraerFichaTriage,
+  limpiarHistorial,
+  estaClienteDerivado,
+  MENSAJE_ESTATICO_DERIVADO,
+};

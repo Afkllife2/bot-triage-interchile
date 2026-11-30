@@ -88,7 +88,7 @@ beforeEach(() => {
 // 1. [INT-HU-05] (AAI-25): Cotizador Comercial CLP + Generador PDF
 // ============================================================================
 describe('[INT-HU-05] (AAI-25) — Motor de Cotización Borrador y Ficha PDF', () => {
-  test('CA-1: Calcula subtotal_neto, IVA (19%) y total_clp exactos para Mantención de Split', () => {
+  test('CA-1: Calcula subtotal_neto, IVA (19%) y total_clp exactos para Mantención de Split (D01)', () => {
     const cot = calcularCotizacionBorrador({
       tipo_solicitud: 'Mantención',
       equipo_tipo: 'Split',
@@ -97,9 +97,10 @@ describe('[INT-HU-05] (AAI-25) — Motor de Cotización Borrador y Ficha PDF', (
     });
 
     expect(cot).not.toBeNull();
-    expect(cot.subtotal_neto).toBe(45000);
-    expect(cot.iva).toBe(Math.round(45000 * 0.19)); // 8550
-    expect(cot.total_clp).toBe(53550);
+    expect(cot.codigo_tarifario).toBe('D01');
+    expect(cot.subtotal_neto).toBe(60000);
+    expect(cot.iva).toBe(Math.round(60000 * 0.19)); // 11400
+    expect(cot.total_clp).toBe(71400);
     expect(cot.es_referencial).toBe(true);
   });
 
@@ -170,7 +171,7 @@ describe('[INT-HU-05] (AAI-25) — Motor de Cotización Borrador y Ficha PDF', (
         updated_at: '2026-11-09T14:00:00.000Z',
         nombre_completo: 'María Soto',
         telefono: '56977776666',
-        motivo_principal: 'Instalación',
+        motivo_principal: 'Mantención',
         equipo_tipo: 'Split',
         equipo_marca: 'LG',
         prioridad_sugerida: 'Normal',
@@ -189,7 +190,7 @@ describe('[INT-HU-05] (AAI-25) — Motor de Cotización Borrador y Ficha PDF', (
     expect(res.headers['content-type']).toMatch(/application\/pdf/);
     expect(res.headers['content-disposition']).toContain('ficha-triage-15.pdf');
     expect(res.body.slice(0, 8).toString('latin1')).toBe('%PDF-1.4');
-    expect(res.body.toString('latin1')).toContain('$142.800 CLP');
+    expect(res.body.toString('latin1')).toContain('$71.400 CLP');
   });
 
   test('CA-1 (Aliases y bordes): normaliza fancoil/vrf/ventana y retorna null ante motivos inválidos', () => {
@@ -230,7 +231,7 @@ describe('[INT-HU-05] (AAI-25) — Motor de Cotización Borrador y Ficha PDF', (
     expect(Date.now() - t0).toBeLessThan(3000);
     const txt = pdfVerificado.toString('latin1').replace(/\\([()])/g, '$1');
     expect(txt).toContain('SI (Equipo verificado en catalogo)');
-    expect(txt).toContain('$53.550 CLP');
+    expect(txt).toContain('$71.400 CLP');
 
     const badId = await request(app).get('/api/tickets/no_valido/pdf').set('Authorization', AUTH);
     expect(badId.status).toBe(400);
@@ -287,7 +288,7 @@ describe('[INT-HU-05] (AAI-25) — Motor de Cotización Borrador y Ficha PDF', (
         cliente_nombre: 'Ana',
         sucursal_comuna: 'Ñuñoa',
       })
-    ).toContain('$53.550 CLP');
+    ).toContain('$71.400 CLP');
 
     // Pipeline completo POST /webhooks/meta → Arnés → DB → WhatsApp con estimación CLP + contacto
     db.guardarCasoTriage.mockResolvedValueOnce(321);
@@ -329,7 +330,7 @@ describe('[INT-HU-05] (AAI-25) — Motor de Cotización Borrador y Ficha PDF', (
     expect(enviarMensajeWhatsApp).toHaveBeenCalledTimes(1);
     const textoEnviado = enviarMensajeWhatsApp.mock.calls[0][1];
     expect(textoEnviado).toContain('Folio #321');
-    expect(textoEnviado).toContain('$53.550 CLP');
+    expect(textoEnviado).toContain('$71.400 CLP');
     expect(textoEnviado).toContain('Benjamin@interchileclima.cl');
 
     // Caso Proyecto Comercial / dato por confirmar: NO inventa monto CLP y avisa evaluación comercial
@@ -878,7 +879,7 @@ describe('[INT-HU-23] (AAI-98) — Estrés y Concurrencia sobre 20 Usuarios Simu
       .set('x-hub-signature-256', sig)
       .send(raw);
     expect(wh.status).toBe(200);
-    expect(enviarMensajeWhatsApp).toHaveBeenCalledWith(tel, expect.stringContaining('$53.550 CLP'));
+    expect(enviarMensajeWhatsApp).toHaveBeenCalledWith(tel, expect.stringContaining('$71.400 CLP'));
 
     db.getTicketById.mockResolvedValueOnce(db.normalizarTicketRow({
       id: 77,

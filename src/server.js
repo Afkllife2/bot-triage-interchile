@@ -1,7 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const path = require('path');
-const { extraerFichaTriage } = require('./brain');
+const { extraerFichaTriage, estaClienteDerivado, MENSAJE_ESTATICO_DERIVADO } = require('./brain');
 const db = require('./db');
 const { enviarMensajeWhatsApp, enviarMensajeConBotones } = require('./whatsapp');
 const { aplicarArnes } = require('./arneses'); // HU-21
@@ -119,6 +119,108 @@ app.get('/webhooks/meta', (req, res) => {
   }
 });
 
+const WEBHOOK_DEDUPE_TTL_MS = 15 * 60 * 1000;
+const WEBHOOK_DEDUPE_MAX_ENTRIES = 2000;
+const webhooksRecientes = new Map();
+
+const MENSAJES_SOPORTE_MULTIMEDIA = {
+  audio: '🎙️ Recibimos tu nota de voz, pero por este canal automatizado solo procesamos texto e imágenes por ahora. Escríbenos brevemente qué equipo o servicio necesitas, la marca y tu comuna para ayudarte de inmediato.',
+  voice: '🎙️ Recibimos tu nota de voz, pero por este canal automatizado solo procesamos texto e imágenes por ahora. Escríbenos brevemente qué equipo o servicio necesitas, la marca y tu comuna para ayudarte de inmediato.',
+  video: '🎥 Recibimos tu video, pero por ahora este canal solo procesa texto o fotografías. Cuéntanos por escrito qué falla o servicio necesitas y tu comuna para ayudarte al tiro.',
+  document: '📄 Recibimos tu documento. Si corresponde a una cotización o ficha técnica, indícanos por escrito qué equipos necesitas y tu comuna, o escríbenos directo a Benjamin@interchileclima.cl.',
+  sticker: '👋 Recibimos tu mensaje. Cuéntame libremente por escrito qué servicio necesitas hoy (mantención, falla técnica, instalación, cotización o reunión con Benjamín).',
+};
+
+const TIPOS_WHATSAPP_IGNORADOS = new Set(['reaction', 'system', 'ephemeral', 'unsupported', 'order']);
+
+/**
+ * Extrae y normaliza cualquier entrada entrante desde WhatsApp Cloud API
+ * (texto, botones/listas interactivas, imágenes, ubicación o multimedia).
+ */
+function extraerEntradaWhatsApp(waMessage) {
+  if (!waMessage || typeof waMessage !== 'object') return null;
+
+  if (waMessage.type === 'interactive') {
+    const texto = waMessage.interactive?.button_reply?.title || waMessage.interactive?.list_reply?.title || '';
+    return texto ? { kind: 'ai', texto, tieneFotos: false } : null;
+  }
+
+  if (waMessage.type === 'text' || waMessage.text) {
+    const texto = waMessage.text?.body || '';
+    return texto ? { kind: 'ai', texto, tieneFotos: false } : null;
+  }
+
+  if (waMessage.type === 'image') {
+    const caption = (waMessage.image?.caption || '').trim();
+    const texto = caption
+      ? `${caption}\n[Nota del sistema: el cliente adjuntó una fotografía del equipo.]`
+      : '[Nota del sistema: el cliente envió una fotografía de su equipo sin texto adicional. Agradécele la foto (tiene_fotos: true) y pídele brevemente qué servicio o falla presenta, su comuna y nombre si aún no los indicó.]';
+    return { kind: 'ai', texto, tieneFotos: true };
+  }
+
+  if (waMessage.type === 'location') {
+    const loc = waMessage.location || {};
+    const desc = [loc.name, loc.address].filter(Boolean).join(', ')
+      || (loc.latitude !== undefined && loc.longitude !== undefined ? `${loc.latitude}, ${loc.longitude}` : '');
+    if (desc) {
+      return {
+        kind: 'ai',
+        texto: `[Nota del sistema: el cliente compartió su ubicación en WhatsApp: ${desc}]`,
+        tieneFotos: false,
+      };
+    }
+  }
+
+  if (TIPOS_WHATSAPP_IGNORADOS.has(waMessage.type)) {
+    return null;
+  }
+
+  if (waMessage.type && MENSAJES_SOPORTE_MULTIMEDIA[waMessage.type]) {
+    return { kind: 'direct_reply', mensaje: MENSAJES_SOPORTE_MULTIMEDIA[waMessage.type] };
+  }
+
+  return null;
+}
+
+/**
+ * Verifica si una entrega de webhook corresponde a un reintento duplicado (`wamid` + payload).
+ */
+async function esWebhookDuplicado(waMessage, telefonoCliente) {
+  const wamid = typeof waMessage?.id === 'string' ? waMessage.id.trim() : '';
+  if (!wamid) return false;
+
+  const huella = crypto.createHash('sha1').update(JSON.stringify(waMessage)).digest('hex').slice(0, 16);
+  const clave = `${wamid}:${huella}`;
+  const ahora = Date.now();
+
+  for (const [k, exp] of webhooksRecientes.entries()) {
+    if (exp <= ahora) webhooksRecientes.delete(k);
+  }
+  while (webhooksRecientes.size >= WEBHOOK_DEDUPE_MAX_ENTRIES) {
+    const oldest = webhooksRecientes.keys().next().value;
+    if (oldest === undefined) break;
+    webhooksRecientes.delete(oldest);
+  }
+
+  const expLocal = webhooksRecientes.get(clave);
+  if (expLocal && expLocal > ahora) {
+    return true;
+  }
+  webhooksRecientes.set(clave, ahora + WEBHOOK_DEDUPE_TTL_MS);
+
+  const usarBd = !process.env.JEST_WORKER_ID || process.env.ENABLE_DB_DEDUPE_IN_TEST === 'true';
+  if (usarBd && typeof db.registrarMensajeWebhookSiNuevo === 'function') {
+    const esNuevo = await db.registrarMensajeWebhookSiNuevo(clave, {
+      wamid,
+      telefono: telefonoCliente,
+      ttlSegundos: Math.round(WEBHOOK_DEDUPE_TTL_MS / 1000),
+    });
+    if (!esNuevo) return true;
+  }
+
+  return false;
+}
+
 /**
  * 2. POST /webhooks/meta
  * Recepción de mensajes de WhatsApp con verificación obligatoria HMAC-SHA256.
@@ -149,24 +251,35 @@ app.post('/webhooks/meta', async (req, res) => {
     if (payload?.entry?.[0]?.changes?.[0]?.value?.messages) {
       const waMessage = payload.entry[0].changes[0].value.messages[0];
       const contact = payload.entry[0].changes[0].value.contacts?.[0] || {};
-      const telefonoCliente = contact.wa_id;
+      const telefonoCliente = contact.wa_id || waMessage?.from;
 
-      let textoCliente = '';
-      if (waMessage.type === 'interactive') {
-        if (waMessage.interactive?.button_reply) {
-          textoCliente = waMessage.interactive.button_reply.title;
-        } else if (waMessage.interactive?.list_reply) {
-          textoCliente = waMessage.interactive.list_reply.title;
-        }
-      } else if (waMessage.text) {
-        textoCliente = waMessage.text.body;
+      if (telefonoCliente && await esWebhookDuplicado(waMessage, telefonoCliente)) {
+        console.log(`🔁 [Webhook] Mensaje duplicado ignorado para ${telefonoCliente}`);
+        return res.status(200).send('EVENT_RECEIVED');
       }
 
-      if (textoCliente && telefonoCliente) {
-        const fichaIA = await extraerFichaTriage(textoCliente, telefonoCliente);
+      const entrada = extraerEntradaWhatsApp(waMessage);
+
+      if (entrada && telefonoCliente && entrada.kind === 'direct_reply') {
+        const yaDerivado = typeof estaClienteDerivado === 'function'
+          ? await estaClienteDerivado(telefonoCliente)
+          : false;
+        const msgSalida = yaDerivado
+          ? (MENSAJE_ESTATICO_DERIVADO || entrada.mensaje)
+          : entrada.mensaje;
+        await enviarMensajeWhatsApp(telefonoCliente, msgSalida);
+        registrarLatencia(Date.now() - startTime);
+        return res.status(200).send('EVENT_RECEIVED');
+      }
+
+      if (entrada && entrada.kind === 'ai' && entrada.texto && telefonoCliente) {
+        const fichaIA = await extraerFichaTriage(entrada.texto, telefonoCliente);
         const fichaEstructurada = fichaIA ? await aplicarArnes(fichaIA, telefonoCliente) : null;
 
         if (fichaEstructurada) {
+          if (entrada.tieneFotos) {
+            fichaEstructurada.tiene_fotos = true;
+          }
           if (
             fichaEstructurada._reiniciarSesionDb &&
             typeof db.cerrarCasosEnProcesoPorTelefono === 'function'
