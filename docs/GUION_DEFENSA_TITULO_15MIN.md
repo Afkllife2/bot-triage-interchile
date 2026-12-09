@@ -13,7 +13,7 @@
    - **PowerPoint:** `docs/Defensa_Proyecto_Titulo_UNAB_InterChile.pptx` en Modo Presentador / Pantalla completa.
    - **Dashboard InterChile:** `https://bot-triage-interchile.onrender.com/dashboard` ya autenticado con `TRIAGE_API_TOKEN` (badge verde **`Conectado`**).
    - **WhatsApp Web:** abierto en el chat con **`+56 9 7235 2751`** (dejar los mensajes de prueba copiados aparte para pegarlos rápido sin tipeo).
-   - **GitHub + Jira (pestañas de respaldo):** `github.com/Afkllife2/bot-triage-interchile` + Tablero Jira `AAI`. *(Tip previo: pasar tarjeta padre `AAI-94` de `Por hacer` a `Listo`, ya que sus 3 subtareas `AAI-95..97` ya están `Listo`).*
+   - **GitHub + Jira (pestañas de respaldo):** `github.com/Afkllife2/bot-triage-interchile` + Tablero Jira `AAI` *(AAI-25/90/98/102 en Sprint 3 + `AAI-94` ya en `Listo` aislada como Auditoría QA tras feedback de Review)*.
 3. **Verificar bloques libres del miércoles `2026-12-16`:** antes de partir, entrar a la pestaña **Agenda Benjamín** y mirar qué bloques de la semana están verdes (ej. **`11:00`** o **`15:00`** del miércoles `2026-12-16`).
 4. **Plan B obligatorio:** si falla internet o Meta Cloud API en el auditorio, no perder tiempo depurando en vivo — pasar directo a la **Lámina 14** con el mosaico completo y narrar los 3 flujos sobre las capturas reales (o video pregrabado local si decides grabar uno antes del lunes).
 
@@ -60,7 +60,7 @@
 > *En el **Sprint 3** comprometimos 4 Historias de Usuario y 1 Tarea Técnica de calidad en **16 subtareas (48 horas estimadas)**, bajo metas cuantitativas: latencia `< 4,0 s`, arnés `100%`, estrés `N=20` `> 99%` y PDF `100%`."*
 
 ### Lámina 8 · 05 · Resultado de la Planificación (`5:20 – 5:55`)
-> *"A la izquierda se ve el consolidado real de Jira: **16 de 16 subtareas completadas** con registro real de horas (**17h 15m** de worklog trazado a commits), cumpliendo el **100% del MPV** y sumando los refinamientos comerciales finales solicitados por InterChile."*
+> *"A la izquierda se ve el cierre real de Jira: **16 de 16 subtareas completadas** (`17h 15m` reales en worklog trazadas a commits), cumpliendo el **100% del MPV**. Como detalle de agilidad real, en la Review nos observaron por qué Benjamín vería latencias en su panel: por eso mantuvimos `AAI-94` en estado **`Listo`** pero separada como botón colapsable **Auditoría QA (ISO 25010)** fuera de la vista diaria de negocio (`29 SP` comerciales en Sprint 3 + `5 SP` QA = `97 SP` totales)."*
 
 ### Lámina 9 · 06 · Diferencias Planificado vs. Realizado (`5:55 – 6:35`)
 > *"Destacamos tres desviaciones clave de ingeniería:*
@@ -75,7 +75,7 @@
 > *"En el análisis final, los 3 bloques core —Triage + Arnés (`97,6%` cob.), Cotizador 34 ítems + PDF nativo (`< 5 ms`), y Dashboard + Agenda anti-topones— están **completos y operando**. Solo la conexión remota al servidor Kronos y OCR de fotos quedan desacoplados sin restar valor al MPV."*
 
 ### Lámina 12 · 09 · Pruebas y Criterios de Aceptación (`7:45 – 8:20`)
-> *"Separamos **Verificación** unitaria de **Validación** E2E e ISO 25010. Como muestra la terminal ejecutada hoy (`2026-12-08`): **9 de 9 suites y 98 de 98 pruebas PASS** en `9,14 s`, con **`90,61%` de cobertura de líneas** (`100%` en `agenda.js` y `metricsStore.js`, `98,01%` en `pdfGenerator.js`), `p95 = 169 ms` bajo carga HTTP (`N=50`) y `0` vulnerabilidades críticas/altas en `npm audit`."*
+> *"Separamos **Verificación** unitaria de **Validación** E2E e ISO 25010. Como muestra la captura real de Windows PowerShell ejecutada hoy (`2026-12-08`): **9 de 9 suites y 98 de 98 pruebas PASS** en `8,68 s` (`8.677 s`), con **`90,61%` de cobertura de líneas** (`100%` en `agenda.js` y `metricsStore.js`, `98,01%` en `pdfGenerator.js`), `p95 = 169 ms` bajo carga HTTP (`N=50`) y `0` vulnerabilidades críticas/altas en `npm audit`."*
 
 ### Lámina 13 · 10 · Evidencia de Release Notes (`8:20 – 8:50`)
 > *"Trazabilidad formal de entregas desde `v1.0.0-sprint1` hasta `v3.1.0-sprint3-cierre` y los ajustes finales de negocio (`3.2.0 / 6bfccbc`), operando estable 24/7 en Render HTTPS + Supabase."*

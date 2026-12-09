@@ -52,7 +52,7 @@
 
 ### 7. ¿Cómo validaron rendimiento y calidad? ¿Tienen limitaciones honestas en esas mediciones?
 - **Separación Verificación vs. Validación:**
-  - *Verificación (código):* `9/9` suites y **`98/98 PASS`** en Jest (`9,14 s`), **`90,61%` de líneas cubiertas** (`100%` en `agenda.js` y `metricsStore.js`).
+  - *Verificación (código):* `9/9` suites y **`98/98 PASS`** en Jest (`8,68 s` en consola real Windows), **`90,61%` de líneas cubiertas** (`100%` en `agenda.js` y `metricsStore.js`).
   - *Validación & Carga (`ISO/IEC 25010`):* Carga HTTP local con `N=50` usuarios (`500` requests -> `500/500 OK`, `p95 = 169,06 ms`, PDF `p95 = 122,67 ms`) y concurrencia WhatsApp `N=20` usuarios simultáneos sin mezcla de sesiones. En producción real WhatsApp+Gemini medimos **`~2,67 s` promedio** (`SLA < 4,0 s`).
 - **Transparencia ante la comisión (qué es simulado vs. real):** En las pruebas automatizadas Jest/carga HTTP, las llamadas externas a Gemini y Meta se simulan con mocks deterministas para medir estabilidad del backend sin quemar cuotas; el flujo E2E completo contra APIs reales se valida directamente en Render + WhatsApp `+56 9 7235 2751`.
 
