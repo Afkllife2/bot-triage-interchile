@@ -4,6 +4,14 @@ Todos los cambios relevantes del proyecto **Agente Autónomo de Triage Comercial
 
 ---
 
+## [3.2.0-defensa] - 2026-12-08 (Cierre Comercial Final y Defensa de Título UNAB)
+### Agregado / Fortalecido (`6bfccbc`, `0288192` + Cierre Defensa)
+- **Tarifario Oficial de 34 Ítems (`src/cotizador.js`):** Cargados códigos preventivos `D01`–`E02` con tolerancia a capacidades térmicas (`BTU`, `kW`, `TR`), multiplicación por `cantidad_equipos`, recálculo IVA `19%` y flujo **Opción A** (retorna `null` en Instalación, Suministro/Cotización, Arriendo, Reparación, Proyecto Comercial y Rooftop `> 50 TR`).
+- **Persistencia Transaccional en PostgreSQL (`src/db.js`, cerrando `DT-02`):** Tablas `public.conversaciones_bot` y `public.webhook_mensajes_procesados` con **Row-Level Security (`RLS`)** para hidratar memoria multi-turno tras reinicios y deduplicar reintentos `wamid` de Meta Cloud API.
+- **Calidad y Portafolio Final:** Refactorizadas fechas hábiles dinámicas en `test/db-contrato.test.js` (`9/9` suites · **`98/98 PASS`** · `90,61%` cobertura de líneas), consolidación de Jira (`100%` Sprint 3 `Listo` incluyendo `AAI-94`), presentación UNAB y guion de defensa.
+
+---
+
 ## [3.2.0 / hito3] - 2026-11-26 (Cierre Hito 3 — Auditoría INSW422)
 ### Agregado
 - Artefactos completos de cierre Hito 3 exigidos por rúbrica INSW422:

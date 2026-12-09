@@ -20,6 +20,10 @@ jest.mock('pg', () => ({
 }));
 
 const db = require('../src/db');
+const { siguienteDiaHabil, fechaHoyChile } = require('../src/agenda');
+
+const DIA_HABIL_1 = siguienteDiaHabil(fechaHoyChile());
+const DIA_HABIL_2 = siguienteDiaHabil(DIA_HABIL_1);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -227,7 +231,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
   });
 
   test('[INT-HU-23] crearReservaReunion valida entrada (400), bloquea topón FOR UPDATE/23505 (409) y crea reserva (201)', async () => {
-    const missNombre = await db.crearReservaReunion({ fecha_reunion: '2026-12-01', hora_reunion: '10:00' });
+    const missNombre = await db.crearReservaReunion({ fecha_reunion: DIA_HABIL_1, hora_reunion: '10:00' });
     expect(missNombre.status).toBe(400);
 
     const badFecha = await db.crearReservaReunion({
@@ -239,14 +243,14 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
 
     const badHora = await db.crearReservaReunion({
       cliente_nombre: 'Clinica',
-      fecha_reunion: '2026-12-01',
+      fecha_reunion: DIA_HABIL_1,
       hora_reunion: '22:00',
     });
     expect(badHora.status).toBe(400);
 
     const badMod = await db.crearReservaReunion({
       cliente_nombre: 'Clinica',
-      fecha_reunion: '2026-12-01',
+      fecha_reunion: DIA_HABIL_1,
       hora_reunion: '10:00',
       modalidad: 'Telepatia',
     });
@@ -254,7 +258,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
 
     const badPresencialSinLugar = await db.crearReservaReunion({
       cliente_nombre: 'Clinica Terreno',
-      fecha_reunion: '2026-12-01',
+      fecha_reunion: DIA_HABIL_1,
       hora_reunion: '10:00',
       modalidad: 'Presencial',
       origen: 'dashboard',
@@ -273,7 +277,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     const topon = await db.crearReservaReunion({
       cliente_nombre: 'Clinica Test',
       telefono: '56912345678',
-      fecha_reunion: '2026-12-01',
+      fecha_reunion: DIA_HABIL_1,
       hora_reunion: '10',
       modalidad: 'Presencial',
       origen: 'whatsapp',
@@ -296,7 +300,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     const race409 = await db.crearReservaReunion({
       cliente_nombre: 'Clinica Race',
       telefono: '56999887766',
-      fecha_reunion: '2026-12-01',
+      fecha_reunion: DIA_HABIL_1,
       hora_reunion: '11:00',
       modalidad: 'Online',
     });
@@ -313,7 +317,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
           cliente_id: null,
           cliente_nombre: 'Hotel Regal',
           telefono: null,
-          fecha_reunion: '2026-12-02',
+          fecha_reunion: DIA_HABIL_2,
           hora_reunion: '15:00',
           modalidad: 'Online',
           motivo: 'Cotización VRF',
@@ -327,7 +331,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
 
     const okCrear = await db.crearReservaReunion({
       cliente_nombre: 'Hotel Regal',
-      fecha_reunion: '2026-12-02',
+      fecha_reunion: DIA_HABIL_2,
       hora_reunion: '15:00',
       modalidad: 'zoom',
       motivo: 'Cotización VRF',
@@ -335,7 +339,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(okCrear.status).toBe(201);
     expect(okCrear.data).toMatchObject({
       id: 42,
-      fecha_reunion: '2026-12-02',
+      fecha_reunion: DIA_HABIL_2,
       hora_reunion: '15:00',
       modalidad: 'Online',
       origen: 'dashboard',
@@ -354,7 +358,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
           cliente_id: 2,
           cliente_nombre: 'Clinica Sur',
           telefono: '56911112222',
-          fecha_reunion: new Date('2026-12-01T00:00:00.000Z'),
+          fecha_reunion: new Date(`${DIA_HABIL_1}T00:00:00.000Z`),
           hora_reunion: '10:00',
           modalidad: 'Presencial',
           motivo: 'Evaluación Chiller',
@@ -364,7 +368,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
       })
       .mockResolvedValueOnce({ rows: [{ hora_reunion: '10:00' }] });
 
-    const listado = await db.listarReuniones({ fecha: '2026-12-01', todos: true });
+    const listado = await db.listarReuniones({ fecha: DIA_HABIL_1, todos: true });
     expect(listado.status).toBe(200);
     expect(listado.data).toHaveLength(1);
     expect(listado.disponibilidad.ocupados).toEqual(['10:00']);
@@ -379,7 +383,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     mockQuery.mockResolvedValueOnce({
       rows: [{
         id: 1,
-        fecha_reunion: '2026-12-01',
+        fecha_reunion: DIA_HABIL_1,
         hora_reunion: '10:00',
         modalidad: 'Presencial',
         origen: 'whatsapp',
@@ -393,7 +397,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     mockQuery.mockResolvedValueOnce({
       rows: [{
         id: 1,
-        fecha_reunion: '2026-12-01',
+        fecha_reunion: DIA_HABIL_1,
         hora_reunion: '10:00',
         modalidad: 'Presencial',
         origen: 'whatsapp',
