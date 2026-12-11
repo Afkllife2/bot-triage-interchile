@@ -1,7 +1,8 @@
 # Guion de Defensa de Título UNAB (15 Minutos: Exposición + Demo MPV)
 
-> **Fecha de Defensa:** Lunes `14 de diciembre de 2026` · **Sede Santiago**  
+> **Fecha de Defensa:** Lunes `14 de diciembre de 2026` (`13:00+` hrs) · **Sede Santiago**  
 > **Presentación:** [`docs/Defensa_Proyecto_Titulo_UNAB_InterChile.pptx`](./Defensa_Proyecto_Titulo_UNAB_InterChile.pptx) (**15 láminas** sobre plantilla oficial UNAB; Lámina 16 eliminada).  
+> **Informe Final UNAB:** [`docs/Informe_Final_Proyecto_Titulo_InterChile_2026.docx`](./Informe_Final_Proyecto_Titulo_InterChile_2026.docx)  
 > **Ambiente Productivo:** `https://bot-triage-interchile.onrender.com/dashboard` · WhatsApp Oficial **`+56 9 7235 2751`**
 
 ---
@@ -56,7 +57,7 @@
 > *Declaramos como **parcial** el enlace remoto a Kronos 2.0 (adaptador listo operando contra catálogo local por retraso externo) y las imágenes (guardan bandera `tiene_fotos=true` sin visión OCR sobre placas). Y dejamos **fuera de alcance** facturación SII, pagos, audios y cron 24 h."*
 
 ### Lámina 7 · 05 · Planificación Inicial (`4:45 – 5:20`)
-> *"Ejecutamos el proyecto en **3 Sprints (97 Story Points totales: 24 + 39 + 34)**.*
+> *"Metodológicamente ejecutamos **3 Sprints de cadencia fija (2 semanas activas cada uno, 97 Story Points totales: 24 + 39 + 34)** —Sprint 1 canal WhatsApp/BD, Sprint 2 arnés/dashboard y Sprint 3 cierre MPV—. Para ajustar los 15 minutos, profundizamos directamente en el **Sprint 3** que consolidó la arquitectura y documentación completa:*
 > *En el **Sprint 3** comprometimos 4 Historias de Usuario y 1 Tarea Técnica de calidad en **16 subtareas (48 horas estimadas)**, bajo metas cuantitativas: latencia `< 4,0 s`, arnés `100%`, estrés `N=20` `> 99%` y PDF `100%`."*
 
 ### Lámina 8 · 05 · Resultado de la Planificación (`5:20 – 5:55`)
@@ -137,5 +138,5 @@
 ---
 
 ## 4. Lámina 15 · Conclusiones y Cierre (`13:30 – 14:45`)
-> *"Para cerrar: este proyecto demuestra que conectar un LLM de lenguaje natural con reglas deterministas fuera del prompt, persistencia transaccional en PostgreSQL y verificación automatizada resuelve un dolor real en una pyme chilena: bajamos esperas de 4–12 horas a ~2,67 segundos, eliminamos al 100% los precios y marcas inventadas, logramos 98 de 98 pruebas PASS con 90,61% de cobertura y cero topones de agenda.*
-> *Muchas gracias, quedo atento a las preguntas de la comisión."*
+> *"Para cerrar en términos de **calidad de ingeniería (ISO/IEC 25010)** demostrada con métricas reales: en **Eficiencia**, bajamos la primera respuesta de 4–12 horas a `~2,67 s` (`p95 = 169 ms` API y `> 99%` éxito bajo carga); en **Fiabilidad**, eliminamos al `100%` precios y marcas inventadas con arnés determinista + Opción A y logramos `0` topones de agenda (`HTTP 409`); en **Mantenibilidad**, alcanzamos `98/98` pruebas PASS con `90,61%` de cobertura de líneas; y en **Seguridad**, operamos con firma `HMAC-SHA256`, `RLS` en PostgreSQL y `0` vulnerabilidades críticas/altas.*
+> *Esto prueba que combinar IA generativa controlada con reglas deterministas fuera del prompt resuelve hoy un dolor operativo real en una pyme chilena. Muchas gracias, quedo atento a las preguntas de la comisión."*
