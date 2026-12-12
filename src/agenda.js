@@ -43,6 +43,40 @@ function fechaHoyChile(now = new Date()) {
 }
 
 /**
+ * Convierte un timestamp ISO UTC / Date a { fecha: 'YYYY-MM-DD', hora: 'HH:mm', bloque: 'HH:00' } en zona Chile.
+ */
+function timestampAFechaHoraChile(isoOrDate) {
+  const dt = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(dt.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Santiago',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(dt);
+    const get = (t) => parts.find((p) => p.type === t)?.value || '00';
+    const hh = get('hour') === '24' ? '00' : get('hour');
+    const mm = get('minute');
+    return {
+      fecha: `${get('year')}-${get('month')}-${get('day')}`,
+      hora: `${hh}:${mm}`,
+      bloque: `${hh}:00`,
+    };
+  } catch (_) {
+    const iso = dt.toISOString();
+    return {
+      fecha: iso.slice(0, 10),
+      hora: iso.slice(11, 16),
+      bloque: `${iso.slice(11, 13)}:00`,
+    };
+  }
+}
+
+/**
  * Valida estrictamente formato calendario `YYYY-MM-DD`.
  */
 function normalizarFechaReunion(valor) {
@@ -366,6 +400,7 @@ module.exports = {
   DETALLE_PRESENCIAL_OFICINA,
   DETALLE_PRESENCIAL_DEFECTO,
   fechaHoyChile,
+  timestampAFechaHoraChile,
   normalizarFechaReunion,
   normalizarHoraReunion,
   normalizarModalidad,

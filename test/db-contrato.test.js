@@ -174,12 +174,14 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(notFound.status).toBe(404);
     expect(notFound.error).toBe('not_found');
 
-    // Transición exitosa normalizando mayúsculas/espacios (' Agendado ') -> 200
+    // Transición exitosa normalizando mayúsculas/espacios (' Agendado ') + sincronización automática en public.reuniones -> 200
     const updatedRow = {
       id: 10,
+      cliente_id: 5,
       created_at: '2026-11-09T10:00:00.000Z',
       updated_at: '2026-11-16T14:00:00.000Z',
       nombre_completo: 'Empresa Sur',
+      sucursal_comuna: 'Providencia',
       estado: 'agendado',
       fecha_visita: '2026-11-18T14:30:00.000Z',
     };
@@ -193,8 +195,11 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
           updated_at: '2026-11-09T12:00:00.000Z',
         }],
       })
-      .mockResolvedValueOnce({ rows: [] }) // SELECT choque de horario visita técnica (libre)
+      .mockResolvedValueOnce({}) // ensureReunionesSchema (corre 1 vez)
+      .mockResolvedValueOnce({ rows: [] }) // SELECT choque de horario visita/reunión (libre)
       .mockResolvedValueOnce({}) // UPDATE casos_triage
+      .mockResolvedValueOnce({ rows: [] }) // UPDATE public.reuniones WHERE caso_id = 10 (no existía aún)
+      .mockResolvedValueOnce({}) // INSERT INTO public.reuniones (caso_id = 10)
       .mockResolvedValueOnce({ rows: [updatedRow] }) // SELECT actualizado
       .mockResolvedValueOnce({}); // COMMIT
 
@@ -208,8 +213,10 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(okRes.ok).toBe(true);
     expect(okRes.data.estado).toBe('agendado');
     expect(okRes.data.fecha_visita).toBe('2026-11-18T14:30:00.000Z');
+    const insertReunionSql = mockQuery.mock.calls.map(c => String(c[0])).find(q => q.includes('INSERT INTO public.reuniones'));
+    expect(insertReunionSql).toContain('caso_id');
 
-    // Choque de visita técnica con otro ticket agendado en la misma ventana (< 60 min) -> 409
+    // Choque de visita técnica con otro ticket agendado o reunión de Benjamín en el mismo bloque -> 409
     mockQuery
       .mockResolvedValueOnce({}) // BEGIN
       .mockResolvedValueOnce({
@@ -220,7 +227,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
           estado: 'en_proceso',
         }],
       })
-      .mockResolvedValueOnce({ rows: [{ id: 10, fecha_visita: '2026-11-18T14:30:00.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 10, origen: 'reunion' }] })
       .mockResolvedValueOnce({}); // ROLLBACK
 
     const choqueVisita = await db.actualizarEstadoTicket(11, {
@@ -230,6 +237,7 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     });
     expect(choqueVisita.status).toBe(409);
     expect(choqueVisita.error).toBe('horario_visita_ocupado');
+    expect(choqueVisita.message).toContain('#R-10');
   });
 
   test('[INT-HU-23] crearReservaReunion valida entrada (400), bloquea topón FOR UPDATE/23505 (409) y crea reserva (201)', async () => {
@@ -268,9 +276,8 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(badPresencialSinLugar.status).toBe(400);
     expect(badPresencialSinLugar.codigo).toBe('LUGAR_PRESENCIAL_REQUERIDO');
 
-    // 1era llamada ejecuta ensureReunionesSchema + BEGIN + SELECT cliente + FOR UPDATE (ocupado -> 409)
+    // 1era llamada ejecuta BEGIN + SELECT cliente + FOR UPDATE (ocupado -> 409; ensureReunionesSchema ya corrió)
     mockQuery
-      .mockResolvedValueOnce({}) // ensureReunionesSchema (corre 1 vez)
       .mockResolvedValueOnce({}) // BEGIN
       .mockResolvedValueOnce({ rows: [{ id: 8 }] }) // SELECT cliente existente
       .mockResolvedValueOnce({ rows: [{ hora_reunion: '10:00' }] }) // SELECT FOR UPDATE ocupado
@@ -464,5 +471,53 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(db.normalizarTelefonoStorage('09 6436 1272')).toBe('56964361272');
     expect(db.normalizarTelefonoStorage('64361272')).toBe('56964361272');
     expect(db.normalizarTelefonoStorage('+54 9 11 2345 6789')).toBe('5491123456789');
+  });
+
+  test('Sincronización bidireccional Agenda Benjamín <-> Tickets (completar o cancelar visita vinculada)', async () => {
+    // Al completar visita vinculada a caso_id=6, actualiza el ticket #6 a resuelto
+    mockQuery
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 9,
+          caso_id: 6,
+          fecha_reunion: DIA_HABIL_1,
+          hora_reunion: '14:00',
+          modalidad: 'Presencial',
+          origen: 'dashboard',
+          estado: 'completada',
+        }],
+      })
+      .mockResolvedValueOnce({}); // UPDATE public.casos_triage SET estado = 'resuelto'
+    const resComp = await db.actualizarEstadoReunion(9, { estado: 'completada' });
+    expect(resComp.status).toBe(200);
+    expect(resComp.data.caso_id).toBe(6);
+    expect(String(mockQuery.mock.calls.at(-1)[0])).toContain("SET estado = 'resuelto'");
+
+    // Al cancelar visita vinculada a caso_id=6, libera el ticket devolviéndolo a en_proceso sin fecha_visita
+    mockQuery
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 9,
+          caso_id: 6,
+          fecha_reunion: DIA_HABIL_1,
+          hora_reunion: '14:00',
+          modalidad: 'Presencial',
+          origen: 'dashboard',
+          estado: 'cancelada',
+        }],
+      })
+      .mockResolvedValueOnce({}); // UPDATE public.casos_triage SET estado = 'en_proceso', fecha_visita = NULL
+    const resCanc = await db.actualizarEstadoReunion(9, { estado: 'cancelada' });
+    expect(resCanc.status).toBe(200);
+    expect(String(mockQuery.mock.calls.at(-1)[0])).toContain('fecha_visita = NULL');
+
+    // Al agendar desde Dashboard con validar_horario_benjamin=true, rechaza madrugada fuera de bloque
+    const resMadrugada = await db.actualizarEstadoTicket(6, {
+      estado: 'agendado',
+      fecha_visita: `${DIA_HABIL_1}T07:00:00.000Z`, // 04:00 AM Chile en UTC-3
+      validar_horario_benjamin: true,
+      expected_updated_at: '2026-12-12T10:00:00.000Z',
+    });
+    expect(resMadrugada.status).toBe(400);
   });
 });

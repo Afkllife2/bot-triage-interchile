@@ -5,6 +5,7 @@ const { calcularCotizacionBorrador, normalizarCantidadEquipos } = require('./cot
 const {
   ESTADOS_REUNION_VALIDOS,
   fechaHoyChile,
+  timestampAFechaHoraChile,
   normalizarFechaReunion,
   normalizarHoraReunion,
   normalizarModalidad,
@@ -110,6 +111,7 @@ async function ensureReunionesSchema(client) {
     CREATE TABLE IF NOT EXISTS public.reuniones (
       id SERIAL PRIMARY KEY,
       cliente_id INTEGER NULL REFERENCES public.clientes(id) ON DELETE SET NULL,
+      caso_id INTEGER NULL REFERENCES public.casos_triage(id) ON DELETE SET NULL,
       cliente_nombre VARCHAR(255) NOT NULL,
       telefono VARCHAR(30) NULL,
       fecha_reunion DATE NOT NULL,
@@ -123,7 +125,8 @@ async function ensureReunionesSchema(client) {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     ALTER TABLE public.reuniones
-      ADD COLUMN IF NOT EXISTS detalle_modalidad TEXT NULL;
+      ADD COLUMN IF NOT EXISTS detalle_modalidad TEXT NULL,
+      ADD COLUMN IF NOT EXISTS caso_id INTEGER NULL REFERENCES public.casos_triage(id) ON DELETE SET NULL;
     ALTER TABLE public.reuniones DROP CONSTRAINT IF EXISTS reuniones_estado_check;
     ALTER TABLE public.reuniones ADD CONSTRAINT reuniones_estado_check
       CHECK (estado IN ('ingresada', 'confirmada', 'reagendada', 'cancelada', 'completada'));
@@ -131,6 +134,9 @@ async function ensureReunionesSchema(client) {
     CREATE UNIQUE INDEX IF NOT EXISTS uq_reuniones_slot_activo
       ON public.reuniones (fecha_reunion, hora_reunion)
       WHERE estado <> 'cancelada';
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_reuniones_caso_activo
+      ON public.reuniones (caso_id)
+      WHERE caso_id IS NOT NULL AND estado <> 'cancelada';
     CREATE INDEX IF NOT EXISTS idx_reuniones_fecha_hora
       ON public.reuniones (fecha_reunion ASC, hora_reunion ASC);
     CREATE INDEX IF NOT EXISTS idx_reuniones_cliente_id
@@ -427,6 +433,7 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
 const BASE_SELECT_TICKETS = `
   SELECT
     ct.id,
+    ct.cliente_id,
     ct.created_at,
     COALESCE(ct.updated_at, ct.created_at) AS updated_at,
     to_char(COALESCE(ct.updated_at, ct.created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_updated_at,
@@ -552,7 +559,13 @@ async function getTicketById(id) {
  * Actualiza el estado (`en_proceso`, `derivado`, `agendado`, `resuelto`) y `fecha_visita`
  * de un ticket con control de concurrencia optimista (`expected_updated_at`).
  */
-async function actualizarEstadoTicket(id, { estado, fecha_visita, expected_updated_at } = {}) {
+async function actualizarEstadoTicket(id, {
+  estado,
+  fecha_visita,
+  detalle_modalidad,
+  validar_horario_benjamin = false,
+  expected_updated_at,
+} = {}) {
   const numId = Number(id);
   if (!Number.isInteger(numId) || numId <= 0) {
     return { error: 'invalid_id', status: 400, message: 'ID de ticket inválido' };
@@ -596,6 +609,21 @@ async function actualizarEstadoTicket(id, { estado, fecha_visita, expected_updat
     fechaVisitaIso = parsed.toISOString();
   }
 
+  if (estadoNorm === 'agendado' && validar_horario_benjamin && fechaVisitaIso) {
+    const visitaChilePre = timestampAFechaHoraChile(fechaVisitaIso);
+    const reglaBen = validarReglaHorarioBenjamin({
+      fecha: visitaChilePre?.fecha || '',
+      hora: visitaChilePre?.hora || '',
+    });
+    if (!reglaBen.ok) {
+      return {
+        error: reglaBen.error || 'horario_invalido',
+        status: reglaBen.status || 400,
+        message: reglaBen.message,
+      };
+    }
+  }
+
   let client;
   try {
     client = await pool.connect();
@@ -611,7 +639,8 @@ async function actualizarEstadoTicket(id, { estado, fecha_visita, expected_updat
       return { error: 'not_found', status: 404, message: 'Ticket no encontrado' };
     }
 
-    const currentTicket = normalizarTicketRow(currentRes.rows[0]);
+    const rawCurrentRow = currentRes.rows[0];
+    const currentTicket = normalizarTicketRow(rawCurrentRow);
 
     if (!expected_updated_at) {
       await client.query('ROLLBACK');
@@ -638,24 +667,44 @@ async function actualizarEstadoTicket(id, { estado, fecha_visita, expected_updat
       ? fechaVisitaIso
       : (fecha_visita === null ? null : (fechaVisitaIso || currentTicket.fecha_visita));
 
-    if (estadoNorm === 'agendado' && nuevaFechaVisita) {
+    const visitaChile = nuevaFechaVisita ? timestampAFechaHoraChile(nuevaFechaVisita) : null;
+    const debeSincronizarAgenda =
+      estadoNorm === 'agendado' ||
+      currentTicket.estado === 'agendado' ||
+      Boolean(currentTicket.fecha_visita);
+
+    if (debeSincronizarAgenda) {
+      await ensureReunionesSchema(client);
+    }
+
+    if (estadoNorm === 'agendado' && nuevaFechaVisita && visitaChile) {
       const choqueVisita = await client.query(
-        `SELECT id, fecha_visita
+        `SELECT id, 'ticket' AS origen
          FROM casos_triage
          WHERE id <> $1
            AND estado = 'agendado'
            AND fecha_visita IS NOT NULL
            AND ABS(EXTRACT(EPOCH FROM (fecha_visita - $2::timestamptz))) < 3600
+         UNION ALL
+         SELECT id, 'reunion' AS origen
+         FROM public.reuniones
+         WHERE estado <> 'cancelada'
+           AND (caso_id IS NULL OR caso_id <> $1)
+           AND fecha_reunion = $3::date
+           AND hora_reunion = $4
          LIMIT 1`,
-        [numId, nuevaFechaVisita]
+        [numId, nuevaFechaVisita, visitaChile.fecha, visitaChile.bloque]
       );
       if (Array.isArray(choqueVisita?.rows) && choqueVisita.rows.length > 0) {
-        const otroId = choqueVisita.rows[0].id;
+        const hit = choqueVisita.rows[0];
         await client.query('ROLLBACK');
+        const msgChoque = hit.origen === 'reunion'
+          ? `Choque de horario: Benjamín ya tiene una cita (#R-${hit.id}) el ${visitaChile.fecha} a las ${visitaChile.bloque} hrs. Elige otro bloque.`
+          : `Choque de horario: el Ticket #${hit.id} ya tiene visita técnica agendada en ese bloque horario. Elige otra hora.`;
         return {
           error: 'horario_visita_ocupado',
           status: 409,
-          message: `Choque de horario: el Ticket #${otroId} ya tiene visita técnica agendada en ese bloque horario. Elige otra hora.`,
+          message: msgChoque,
         };
       }
     }
@@ -669,6 +718,64 @@ async function actualizarEstadoTicket(id, { estado, fecha_visita, expected_updat
       [estadoNorm, nuevaFechaVisita, numId]
     );
 
+    if (debeSincronizarAgenda) {
+      if (estadoNorm === 'agendado' && visitaChile) {
+        const cliNombre = currentTicket.cliente_nombre || 'Cliente InterChile';
+        const telLimpio = normalizarTelefonoStorage(currentTicket.telefono);
+        const direccionVisita = construirDetalleModalidad({
+          modalidad: 'Presencial',
+          detalle_modalidad: typeof detalle_modalidad === 'string' ? detalle_modalidad : '',
+          direccion: currentTicket.sucursal_direccion,
+          comuna: currentTicket.sucursal_comuna,
+          usarDefectoPresencial: false,
+        }) || `Visita técnica en terreno (Ticket #${numId})`;
+        const resumenEquipo = [currentTicket.motivo_principal, currentTicket.equipo_tipo, currentTicket.equipo_marca]
+          .filter(Boolean)
+          .join(' · ') || 'Servicio técnico HVAC';
+        const motivoVisita = `🔧 Visita Ticket #${numId}: ${resumenEquipo}`;
+
+        const updReu = await client.query(
+          `UPDATE public.reuniones
+           SET cliente_id = COALESCE($1, cliente_id),
+               cliente_nombre = $2,
+               telefono = $3,
+               fecha_reunion = $4::date,
+               hora_reunion = $5,
+               modalidad = 'Presencial',
+               detalle_modalidad = $6,
+               motivo = $7,
+               estado = 'confirmada',
+               updated_at = CURRENT_TIMESTAMP
+           WHERE caso_id = $8 AND estado <> 'cancelada'
+           RETURNING id`,
+          [rawCurrentRow.cliente_id || null, cliNombre, telLimpio, visitaChile.fecha, visitaChile.bloque, direccionVisita, motivoVisita, numId]
+        );
+        if (!updReu || !Array.isArray(updReu.rows) || updReu.rows.length === 0) {
+          await client.query(
+            `INSERT INTO public.reuniones (
+               cliente_id, caso_id, cliente_nombre, telefono, fecha_reunion, hora_reunion,
+               modalidad, detalle_modalidad, motivo, origen, estado
+             ) VALUES ($1, $2, $3, $4, $5::date, $6, 'Presencial', $7, $8, 'dashboard', 'confirmada')`,
+            [rawCurrentRow.cliente_id || null, numId, cliNombre, telLimpio, visitaChile.fecha, visitaChile.bloque, direccionVisita, motivoVisita]
+          );
+        }
+      } else if (estadoNorm === 'resuelto') {
+        await client.query(
+          `UPDATE public.reuniones
+           SET estado = 'completada', updated_at = CURRENT_TIMESTAMP
+           WHERE caso_id = $1 AND estado <> 'cancelada'`,
+          [numId]
+        );
+      } else {
+        await client.query(
+          `UPDATE public.reuniones
+           SET estado = 'cancelada', updated_at = CURRENT_TIMESTAMP
+           WHERE caso_id = $1 AND estado <> 'cancelada'`,
+          [numId]
+        );
+      }
+    }
+
     const updatedRes = await client.query(`${BASE_SELECT_TICKETS} WHERE ct.id = $1`, [numId]);
     await client.query('COMMIT');
 
@@ -679,6 +786,13 @@ async function actualizarEstadoTicket(id, { estado, fecha_visita, expected_updat
     };
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
+    if (error && error.code === '23505') {
+      return {
+        error: 'horario_visita_ocupado',
+        status: 409,
+        message: 'Ese bloque horario acaba de ser tomado en la Agenda de Benjamín. Elige otra hora.',
+      };
+    }
     logError('db.actualizarEstadoTicket', error);
     throw error;
   } finally {
@@ -698,6 +812,7 @@ function normalizarReunionRow(row) {
   return {
     id: Number(row.id),
     cliente_id: row.cliente_id ? Number(row.cliente_id) : null,
+    caso_id: row.caso_id ? Number(row.caso_id) : null,
     cliente_nombre: row.cliente_nombre || row.nombre_completo || 'Cliente InterChile',
     telefono: row.telefono || null,
     fecha_reunion: fechaStr,
@@ -757,6 +872,7 @@ async function listarReuniones({ fecha, incluirCanceladas = false, todos = false
       SELECT
         r.id,
         r.cliente_id,
+        r.caso_id,
         COALESCE(NULLIF(r.cliente_nombre, ''), c.nombre_completo, 'Cliente InterChile') AS cliente_nombre,
         COALESCE(NULLIF(r.telefono, ''), c.telefono) AS telefono,
         TO_CHAR(r.fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
@@ -925,7 +1041,7 @@ async function crearReservaReunion(payload = {}) {
         cliente_id, cliente_nombre, telefono, fecha_reunion, hora_reunion,
         modalidad, detalle_modalidad, motivo, origen, estado
       ) VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, 'ingresada')
-      RETURNING id, cliente_id, cliente_nombre, telefono,
+      RETURNING id, cliente_id, caso_id, cliente_nombre, telefono,
                 TO_CHAR(fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
                 hora_reunion, modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at`,
       [clienteId, nombreRaw, telefonoRaw, fechaNorm, horaNorm, modalidadNorm, detalleModalidadNorm, motivoNorm, origenNorm]
@@ -985,7 +1101,7 @@ async function actualizarEstadoReunion(id, { estado } = {}) {
       `UPDATE public.reuniones
        SET estado = $1, updated_at = CURRENT_TIMESTAMP
        WHERE id = $2
-       RETURNING id, cliente_id, cliente_nombre, telefono,
+       RETURNING id, cliente_id, caso_id, cliente_nombre, telefono,
                  TO_CHAR(fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
                  hora_reunion, modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at`,
       [estadoNorm, numId]
@@ -993,7 +1109,23 @@ async function actualizarEstadoReunion(id, { estado } = {}) {
     if (updRes.rows.length === 0) {
       return { ok: false, error: 'not_found', status: 404, message: 'Reunión no encontrada' };
     }
-    return { ok: true, status: 200, data: normalizarReunionRow(updRes.rows[0]) };
+    const updatedRow = updRes.rows[0];
+    if (updatedRow.caso_id && estadoNorm === 'completada') {
+      await client.query(
+        `UPDATE public.casos_triage
+         SET estado = 'resuelto', updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [updatedRow.caso_id]
+      );
+    } else if (updatedRow.caso_id && estadoNorm === 'cancelada') {
+      await client.query(
+        `UPDATE public.casos_triage
+         SET estado = 'en_proceso', fecha_visita = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND estado = 'agendado'`,
+        [updatedRow.caso_id]
+      );
+    }
+    return { ok: true, status: 200, data: normalizarReunionRow(updatedRow) };
   } catch (error) {
     logError('db.actualizarEstadoReunion', error);
     throw error;

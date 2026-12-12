@@ -445,6 +445,8 @@ app.patch('/api/tickets/:id', requireTriageAuth, async (req, res) => {
     const {
       estado,
       fecha_visita,
+      detalle_modalidad,
+      validar_horario_benjamin,
       expected_updated_at,
       expectedUpdatedAt,
       updated_at,
@@ -453,6 +455,8 @@ app.patch('/api/tickets/:id', requireTriageAuth, async (req, res) => {
     const resultado = await db.actualizarEstadoTicket(id, {
       estado,
       fecha_visita,
+      detalle_modalidad,
+      validar_horario_benjamin: Boolean(validar_horario_benjamin),
       expected_updated_at: expected_updated_at || expectedUpdatedAt || updated_at,
     });
 
