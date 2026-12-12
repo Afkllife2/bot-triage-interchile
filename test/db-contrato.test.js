@@ -59,6 +59,8 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(updateQuery).toBeDefined();
     expect(updateQuery).toContain('updated_at = CURRENT_TIMESTAMP');
     expect(updateQuery).not.toContain('created_at = CURRENT_TIMESTAMP');
+    const updateClienteQuery = sqlQueries.find(q => q.includes('UPDATE clientes SET nombre_completo'));
+    expect(updateClienteQuery).toContain('chr(65533)');
   });
 
   test('getTicketsPaginados recorre dos páginas de tickets sintéticos con cursor updated_at+id sin duplicados', async () => {
