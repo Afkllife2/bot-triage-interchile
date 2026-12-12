@@ -4,6 +4,15 @@ Todos los cambios relevantes del proyecto **Agente Autónomo de Triage Comercial
 
 ---
 
+## [3.3.0-final] - 2026-12-12 (Cierre UX Pre-Defensa y Validación Final UNAB)
+### Agregado / Mejorado
+- **Bandeja Operativa Simplificada (`public/dashboard.html`):** Consolidación visual en 4 filtros reales (`Pendientes`, `Agendados`, `Resueltos`, `Todos`), unificación operativa de `en_proceso`/`derivado` bajo estado visual `Pendiente`, badges por categoría interna (`Urgente`, `Por evaluar`, `Proyecto`, `Falla Técnica`, `Mantención`), modal de detalle completo y acceso directo a WhatsApp.
+- **Ticket Manual & Sucursal por Folio (`POST /api/tickets`, migración `20261212020000`):** Creación manual **`+ Nuevo Ticket`** para llamadas telefónicas con selector de país E.164 (`+56` / internacional), vista previa tarifaria `D01–E02`, acción rápida **`Crear y Agendar`** y almacenamiento propio por ticket de `cliente_nombre`, `sucursal_comuna` y `sucursal_direccion` en `public.casos_triage`.
+- **Agenda Unificada, Bloques Multi-hora y Drag & Drop (`src/agenda.js`, `src/db.js`, migraciones `20261212000000`–`20261212010000`):** Conexión bidireccional Tickets <-> Agenda vía `caso_id`, soporte de visitas de `1h–5h` (`duracion_bloques`, tarjeta `rowspan` sin cruzar colación `13:00–14:00`) y reprogramación por arrastrar y soltar con transacción atómica `FOR UPDATE` (`HTTP 409 HORARIO_OCUPADO`).
+- **Calidad y Documentación Final:** Suite completa Jest ampliada a **`9/9` suites · `105/105 PASS`** (`90,43%` líneas globales, `100%` en `metricsStore.js`, `98,01%` en `pdfGenerator.js`, `97,59%` en `arneses.js`, `95,81%` en `agenda.js`), capturas reales en producción Render e informe/presentación final UNAB actualizados.
+
+---
+
 ## [3.2.0-defensa] - 2026-12-08 (Cierre Comercial Final y Defensa de Título UNAB)
 ### Agregado / Fortalecido (`6bfccbc`, `0288192` + Cierre Defensa)
 - **Tarifario Oficial de 34 Ítems (`src/cotizador.js`):** Cargados códigos preventivos `D01`–`E02` con tolerancia a capacidades térmicas (`BTU`, `kW`, `TR`), multiplicación por `cantidad_equipos`, recálculo IVA `19%` y flujo **Opción A** (retorna `null` en Instalación, Suministro/Cotización, Arriendo, Reparación, Proyecto Comercial y Rooftop `> 50 TR`).

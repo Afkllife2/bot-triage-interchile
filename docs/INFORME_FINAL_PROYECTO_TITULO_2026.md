@@ -5,7 +5,7 @@
 **Escuela:** Escuela de Ingeniería en Computación e Informática  
 **Asignatura:** Portafolio de Título — Entrega Final Integral  
 **Título del Proyecto:** Sistema Autónomo Conversacional de Pre-Diagnóstico Técnico, Triage Comercial, Cotización Referencial en PDF y Agendamiento Inteligente vía WhatsApp para InterChile Clima SpA  
-**Versión Verificable del Software:** `v3.2.0-defensa` (`main` · Rama de integración `develop`)  
+**Versión Verificable del Software:** `v3.3.0-final` (`main` · Rama de integración `develop`)  
 **Autor:** Carlos Gabriel González Salgado  
 **Profesora Metodológica:** Sarita González Catalán  
 **Profesor Guía Técnico:** Matías Vargas Marín  
@@ -25,7 +25,7 @@ La mensajería instantánea en dispositivos móviles se consolidó como el canal
 
 En el rubro de climatización residencial, comercial e industrial (HVAC), esta inmediatez es crítica tanto para urgencias en clínicas, oficinas y cadenas comerciales como para programas preventivos. Conforme al estándar ANSI/ASHRAE/ACCA 180-2018 y a la guía *Operations & Maintenance Best Practices* del Departamento de Energía de Estados Unidos (ASHRAE, 2018; U.S. Department of Energy [DOE/FEMP], s. f.), responder de forma tardía o sin levantamiento técnico previo incrementa los costos correctivos en horas extraordinarias, traslados improductivos y detenciones operativas; en contraste, la planificación preventiva estructurada reduce entre un 8% y un 12% el gasto total de mantención y entre un 5% y un 20% el consumo energético. Asimismo, Oldroyd, McElheran y Elkington (2011) demostraron en *Harvard Business Review* que responder una solicitud comercial dentro de la primera hora multiplica por casi siete veces la probabilidad de calificación frente a esperas superiores a 60 minutos.
 
-El presente **Informe Final de Proyecto de Título** consolida el ciclo completo de formulación, arquitectura formal (Kruchten, 1995; Object Management Group [OMG], 2017), estudio de factibilidades en cuatro dimensiones, gestión ágil incremental (Sprints 1, 2 y 3 hasta la versión `v3.2.0-defensa`), aseguramiento de calidad bajo **ISO/IEC 25010** y resultados verificados del **Agente Autónomo de Triage Comercial, Cotización Referencial PDF y Agenda Inteligente** desarrollado junto a la empresa real **InterChile Clima SpA** y su gerente comercial **Benjamín Yáñez Lasalvia**.
+El presente **Informe Final de Proyecto de Título** consolida el ciclo completo de formulación, arquitectura formal (Kruchten, 1995; Object Management Group [OMG], 2017), estudio de factibilidades en cuatro dimensiones, gestión ágil incremental (Sprints 1, 2 y 3 hasta la versión `v3.3.0-final`), aseguramiento de calidad bajo **ISO/IEC 25010** y resultados verificados del **Agente Autónomo de Triage Comercial, Cotización Referencial PDF y Agenda Inteligente** desarrollado junto a la empresa real **InterChile Clima SpA** y su gerente comercial **Benjamín Yáñez Lasalvia**.
 
 ---
 
@@ -41,7 +41,7 @@ Durante el semestre anterior existía un prototipo académico teórico de verifi
 | Review Sprint 1 (08 Sep 2026 · Prof. Sarita & Prof. Madrid) | Cerrar el ciclo con respuesta al cliente en WhatsApp (*no caja negra*) y mitigar expiración de tokens de 24 horas en Meta. | Incorporación en ejecución de `HU-NEW` (mensajería *Outbound*), Acta S1 y migración a *System User Token* permanente en S2. | `docs/ACTA_REVIEW_SPRINT_1.md` · `src/whatsapp.js` · Tag `v1.0.0-sprint1` |
 | Review Sprint 2 (18–22 Oct 2026 · Prof. Sarita, Prof. Matías Vargas & Benjamín) | Exigir cobertura automatizada (`jest --coverage`), contingencia ante posible atraso de ERP Kronos (`R-15`) y sumar línea de *Arriendo*. | Formalización del Plan `R-15` (Dashboard + Agenda propios), conmutación a *List Messages* Meta (7 líneas) y despliegue 24/7 en Render SSL. | `docs/Acta_Sprint_Review_Sprint_2.md` · `docs/riesgos.md` (`R-15`) |
 | Planning & Review Sprint 3 (Nov 2026 · Prof. Sarita & Prof. Matías Vargas) | Aplicar 1 rama Git por HU, worklog real por subtarea, informe de pruebas separado y separar KPIs comerciales de métricas técnicas QA. | Reorganización de `/dashboard` en **4 KPIs de Negocio** arriba y panel colapsable **`Auditoría QA (ISO 25010)`** (`AAI-94 Listo`), + `INFORME_DE_PRUEBAS_SPRINT_3.md`. | `public/dashboard.html` (`#btn-toggle-qa`) · `docs/INFORME_DE_PRUEBAS_SPRINT_3.md` |
-| Validación Comercial Post-Review y Pre-Defensa (26 Nov – 08 Dic 2026) | Benjamín solicitó diálogo libre sin menús rígidos `1/2` al agendar, cargó tarifario oficial de 34 ítems (`D01–E02`) y regla **Opción A** (`null` sin inventar montos); cerrar deuda `DT-02`. | Carga de 34 códigos preventivos en `src/cotizador.js`, diferenciación *Online* vs *Presencial* (`AAI-102`), persistencia en Supabase (`conversaciones_bot` + `webhook_mensajes_procesados` con RLS) y `98/98` Jest PASS. | Commit `6bfccbc` · Tag `v3.2.0-defensa` (`70741cc` / `1cb8645`) |
+| Validación Comercial Post-Review y Pre-Defensa (26 Nov – 12 Dic 2026) | Benjamín solicitó diálogo libre sin menús rígidos `1/2`, cargó tarifario oficial (`D01–E02`) + regla **Opción A**, pidió bandeja simplificada de 4 filtros con ticket manual (`+ Nuevo Ticket`) y agenda unificada multi-hora (`1h–4h`) con Drag & Drop y sucursal por folio; cerrar `DT-02`. | Carga de 34 códigos preventivos en `src/cotizador.js`, persistencia PostgreSQL (`RLS`), alta manual `POST /api/tickets`, columnas de sucursal por ticket (`20261212020000`), agenda multi-hora + Drag & Drop `FOR UPDATE` (`20261212000000`–`010000`) y `105/105` Jest PASS. | Commits `6bfccbc` .. `8dcb4d3` · Tag `v3.3.0-final` |
 
 ---
 
@@ -125,11 +125,11 @@ Para superar la ausencia de métricas formales y separar indicadores técnicos d
 | **KPI-01** *(Técnico/Negocio)* | Latencia media de respuesta del bot ($\bar{L}_{\text{WA}}$) | $\bar{L}_{\text{WA}} = \frac{\sum_{i=1}^{N} t_i}{N}$ | `4–12 h` fuera horario; `15–40 min` filtro humano | $< 4000\text{ ms}$ (`< 4,0 s`) y reducción $\ge 70\%$ | $N=20$ concurrencia WA en `sprint3.test.js` + telemetría viva `src/metricsStore.js` (`~2,67 s`) |
 | **KPI-02** *(Calidad SLA)* | Cumplimiento SLA WhatsApp ($\%_{\text{SLA}}$) | $\%_{\text{SLA}} = \frac{\#\{i : t_i < 4000\text{ ms}\}}{N} \times 100$ | `0%` automatizado nocturno | $\ge 95\%$ / Meta Sprint 3: $< 4,0\text{ s}$ | Ventana móvil de hasta `200` muestras en `metricsStore.js` (`GET /api/metricas`) |
 | **KPI-03** *(Eficiencia API)* | Percentil 95 API HTTP y PDF (`p95`) | $P_{95}(t_{\text{HTTP}})$ sobre 500 reqs (`4` endpoints) | N/A (manual) | `p95 <= 2000 ms` API · `< 3000 ms` PDF (`< 1%` error) | `N=50` usuarios concurrentes × `10` rondas (`500` reqs, `load-test-report.json`) |
-| **KPI-04** *(Negocio)* | Tasa de completitud estructural de ficha ($\%_{\text{Comp}}$) | $\%_{\text{Comp}} = \frac{\text{Casos con motivo, equipo/marca o estado y comuna}}{\text{Total fichas ingresadas}} \times 100$ | Solicitudes iniciales ambiguas sin campos mínimos | $\ge 90\%$ en fichas cerradas de servicio | Muestra viva PostgreSQL (`casos_triage` + `clientes`, $N=6$ registros actuales en BD) |
+| **KPI-04** *(Negocio)* | Tasa de completitud estructural de ficha ($\%_{\text{Comp}}$) | $\%_{\text{Comp}} = \frac{\text{Casos con motivo, equipo/marca o estado y comuna}}{\text{Total fichas ingresadas}} \times 100$ | Solicitudes iniciales ambiguas sin campos mínimos | $\ge 90\%$ en fichas cerradas de servicio | Muestra viva curada en PostgreSQL (`casos_triage`, $N=5$ folios `#1, #4, #6, #7, #10`) |
 | **KPI-05** *(Negocio)* | Tasa de derivación humana ($\%_{\text{Der}}$) | $\%_{\text{Der}} = \frac{\text{Casos con } \text{estado='derivado'} \lor \text{requiere\_humano=true}}{N_{\text{casos}}} \times 100$ | `100%` manual | Medición continua y `100%` silencio IA post-handoff | Consulta SQL directa en `public.casos_triage` + `test/interchile.test.js` |
 | **KPI-06** *(Fiabilidad IA)* | Efectividad arnés anti-alucinación ($\%_{\text{Arnés}}$) | $\%_{\text{Arnés}} = \frac{\text{Entidades no catalogadas sanitizadas}}{\text{Total entidades inventadas por LLM}} \times 100$ | `0%` control algorítmico (Ji et al., 2023) | `100%` interceptado (`[dato por confirmar]`) | `15/15` casos en `test/arneses.test.js` + `logs/alucinaciones.log` |
-| **KPI-07** *(Integridad)* | Concurrencia y topones de agenda (`409`) | $\%_{\text{Éxito}} = \frac{\text{Respuestas válidas } 200/201/409 \text{ sin colisión}}{N_{\text{simultáneos}}} \times 100$ | Riesgo manual de doble reserva | `0` topones · $> 99\%$ éxito (`N=20`) | `test/sprint3.test.js` (`N=20`), `test/hu23-reuniones-agenda.test.js` (`14/14`) |
-| **KPI-08** *(Mantenibilidad)* | Cobertura de código lógico (`Jest`) | $\%_{\text{Lines}} = \frac{\text{Líneas cubiertas}}{\text{Líneas ejecutables}} \times 100$ | `0%` al inicio | $\ge 70\%$ global (`100%` tests PASS) | `npx jest --coverage`: `9/9` suites, `98/98 PASS`, **`90,61%` líneas** (`All files`) |
+| **KPI-07** *(Integridad)* | Concurrencia y topones de agenda (`409`) | $\%_{\text{Éxito}} = \frac{\text{Respuestas válidas } 200/201/409 \text{ sin colisión}}{N_{\text{simultáneos}}} \times 100$ | Riesgo manual de doble reserva | `0` topones · $> 99\%$ éxito (`N=20`) | `test/sprint3.test.js` (`N=20`), `test/hu23-reuniones-agenda.test.js` (`16/16`) |
+| **KPI-08** *(Mantenibilidad)* | Cobertura de código lógico (`Jest`) | $\%_{\text{Lines}} = \frac{\text{Líneas cubiertas}}{\text{Líneas ejecutables}} \times 100$ | `0%` al inicio | $\ge 70\%$ global (`100%` tests PASS) | `npx jest --coverage`: `9/9` suites, `105/105 PASS`, **`90,43%` líneas** (`All files`) |
 
 ### 5.4. Propuesta de Solución (*Escenario TO-BE*)
 
@@ -152,9 +152,9 @@ La Tabla 5 compara las cuatro alternativas evaluadas para atender el canal Whats
 | 3. LLM Generativo Directo sin Arnés ni Cotizador Puro | Comprensión natural fluida y rápida implementación inicial. | Alucinación técnica de repuestos/marcas (Ji et al., 2023) y errores aritméticos de IVA o tarifas no auditables. | Descartada por riesgo |
 | 4. **Arquitectura Híbrida Determinista + LLM Zod** | Une lenguaje natural multi-turno con arnés Kronos, cotizador CLP/PDF determinista, bloqueo `409` en PostgreSQL y adaptador ERP desacoplado. | Requiere diseño en adaptadores, gestión de timeouts (`12 s` Gemini / `5 s` Kronos) y suite continua de pruebas. | **SELECCIONADA** |
 
-### 5.6. Alcances, Compatibilidad y Exclusiones Actualizadas (`v3.2.0-defensa`)
+### 5.6. Alcances, Compatibilidad y Exclusiones Actualizadas (`v3.3.0-final`)
 
-- **Alcance Incluido y Desplegado:** Backend Node.js/Express 24/7 en Render SSL; Webhook Meta Cloud API v21.0 (`+56 9 7235 2751`) con firma `HMAC-SHA256` y deduplicación persistente `wamid`; diálogo libre multi-turno e interactivo (`Reply Buttons` / `List Messages` para 7 líneas incluido *Arriendo*) con historial en PostgreSQL (`RLS`); arnés anti-alucinación conectado al adaptador Kronos; cotizador determinista de **34 tarifas preventivas (`D01–E02`)** con IVA 19% y regla **Opción A (`null`)**; generador nativo `%PDF-1.4`; Dashboard Web corporativo autenticado por `Bearer TRIAGE_API_TOKEN` con estados `409`, visitas técnicas, Agenda Benjamín L–V (*Online* vs *Presencial*) y panel colapsable **Auditoría QA (ISO 25010)**.
+- **Alcance Incluido y Desplegado:** Backend Node.js/Express 24/7 en Render SSL; Webhook Meta Cloud API v21.0 (`+56 9 7235 2751`) con firma `HMAC-SHA256` y deduplicación persistente `wamid`; diálogo libre multi-turno e interactivo (`Reply Buttons` / `List Messages` para 7 líneas incluido *Arriendo*) con historial en PostgreSQL (`RLS`); arnés anti-alucinación conectado al adaptador Kronos; cotizador determinista de **34 tarifas preventivas (`D01–E02`)** con IVA 19% y regla **Opción A (`null`)**; generador nativo `%PDF-1.4`; Dashboard Web corporativo autenticado por `Bearer TRIAGE_API_TOKEN` con bandeja simplificada de 4 filtros (`Pendientes`, `Agendados`, `Resueltos`, `Todos`), alta manual **`+ Nuevo Ticket`** con sucursal por folio, calendario semanal unificado Benjamín L–V (`1h–5h`, *Online* vs *Presencial*, reprogramación **Drag & Drop** `FOR UPDATE 409`) y panel colapsable **Auditoría QA (ISO 25010)**.
 - **Capacidades Parciales Declaradas con Transparencia:** (1) Conexión remota en vivo al servidor ERP Kronos 2.0 (`src/kronos.js` implementa el cliente HTTP y contrato `KRON2-152`, operando con respaldo local verificado mientras el tercero habilita el endpoint productivo: deuda `DT-01`); (2) Imágenes enviadas por WhatsApp (el webhook captura `type = 'image'`, registra `tiene_fotos = true` y responde guiando al cliente por texto sin ejecutar visión OCR computacional sobre placas).
 - **Exclusiones Explícitas:** Emisión tributaria de boletas/facturas electrónicas ante el SII, pasarelas de pago online dentro del chat, transcripción automática de notas de voz/audio y envío programado de recordatorios `24 h` vía HSM cron (`DT-04`).
 
@@ -334,7 +334,7 @@ Para evidenciar el comportamiento dinámico en tiempo de ejecución y las transi
 
 ### 10.4. Vista Física y Vista de Despliegue
 
-La Figura 10 describe la topología física en producción 24/7 (`v3.2.0-defensa`), donde **Render Web Service** aloja el runtime Node.js + Express + SPA estática conectado vía TLS hacia **Meta Cloud API v21.0**, **Google Cloud Gemini 2.5 Flash**, **Supabase Managed PostgreSQL** (región `AWS us-east-2` con Pooler SSL puerto `6543` y `RLS`) y el enlace desacoplado hacia **ERP Kronos 2.0** (`Contingencia R-15`). Esto representa la maduración desde el Sprint 1, donde las pruebas iniciales dependían de túneles locales temporales `cloudflared`.
+La Figura 10 describe la topología física en producción 24/7 (`v3.3.0-final`), donde **Render Web Service** aloja el runtime Node.js + Express + SPA estática conectado vía TLS hacia **Meta Cloud API v21.0**, **Google Cloud Gemini 2.5 Flash**, **Supabase Managed PostgreSQL** (región `AWS us-east-2` con Pooler SSL puerto `6543` y `RLS`) y el enlace desacoplado hacia **ERP Kronos 2.0** (`Contingencia R-15`). Esto representa la maduración desde el Sprint 1, donde las pruebas iniciales dependían de túneles locales temporales `cloudflared`.
 
 ![Vista Física y de Despliegue Cloud — Producción 24/7](diagramas_v32/diag_09_despliegue_cloud_v32.png)
 
@@ -342,7 +342,7 @@ La Figura 10 describe la topología física en producción 24/7 (`v3.2.0-defensa
 
 ### 10.5. Vista de Desarrollo
 
-El código fuente sigue estructura modular limpia: `src/` (lógica desacoplada), `test/` (9 suites Jest + Supertest), `supabase/migrations/` (4 archivos SQL incrementales de esquema), `public/` (activos del Dashboard corporativo), `logs/` (auditoría de errores y alucinaciones excluidos de Git) y `docs/` (artefactos de trazabilidad, reportes JSON de carga/auditoría y actas).
+El código fuente sigue estructura modular limpia: `src/` (lógica desacoplada), `test/` (9 suites Jest + Supertest), `supabase/migrations/` (7 archivos SQL incrementales de esquema `20260824` a `20261212`), `public/` (activos del Dashboard corporativo), `logs/` (auditoría de errores y alucinaciones excluidos de Git) y `docs/` (artefactos de trazabilidad, reportes JSON de carga/auditoría y actas).
 
 ---
 
@@ -350,19 +350,19 @@ El código fuente sigue estructura modular limpia: `src/` (lógica desacoplada),
 
 ### 11.1. Plan de Planificación
 
-El ciclo se estructuró en tres Sprints de ejecución activa en **Jira Software (`Proyecto AAI`)** acumulando `97 SP` (`24 + 39 + 34 SP`), seguidos de una ventana de estabilización comercial post-review (`25 nov – 08 dic 2026`). En el Sprint 3 se definieron `16` subtareas técnicas (`AAI-86` a `AAI-105`) vinculadas directamente a criterios BDD con `48,0 h` estimadas iniciales y **`17h 15m` efectivas registradas en worklog**, estableciendo un *Sprint Goal* cuantitativo de cuatro indicadores verificables (`SLA < 4,0 s`, `100% arnés`, `N=20 > 99%`, `100% PDF`).
+El ciclo se estructuró en tres Sprints de ejecución activa en **Jira Software (`Proyecto AAI`)** acumulando `97 SP` (`24 + 39 + 34 SP`), seguidos de una ventana de estabilización comercial y UX pre-defensa (`25 nov – 12 dic 2026`). En el Sprint 3 se definieron `16` subtareas técnicas (`AAI-86` a `AAI-105`) vinculadas directamente a criterios BDD con `48,0 h` estimadas iniciales y **`17h 15m` efectivas registradas en worklog**, estableciendo un *Sprint Goal* cuantitativo de cuatro indicadores verificables (`SLA < 4,0 s`, `100% arnés`, `N=20 > 99%`, `100% PDF`).
 
 ### 11.2. Plan de Pruebas y Aseguramiento de Calidad (`ISO/IEC 25010`)
 
 Se estableció una estrategia de **4 niveles** ejecutada antes de cada merge relevante hacia `develop` y `main`, distinguiendo explícitamente **Verificación** (cobertura de lógica unitaria en Jest) de **Validación y Calidad** (integración HTTP, concurrencia y aceptación con contraparte):
-1. **Unitarias aisladas:** Validación determinista de `arneses.js`, `cotizador.js`, `pdfGenerator.js`, `agenda.js`, `metricsStore.js` y normalizadores `db.js` con umbral objetivo **`>= 70%` líneas** (resultado alcanzado: **`90,61%`** global).
+1. **Unitarias aisladas:** Validación determinista de `arneses.js`, `cotizador.js`, `pdfGenerator.js`, `agenda.js`, `metricsStore.js` y normalizadores `db.js` con umbral objetivo **`>= 70%` líneas** (resultado alcanzado: **`90,43%`** global).
 2. **Integración (`Supertest`):** Contratos Express (`HMAC-SHA256`, `Bearer TRIAGE_API_TOKEN`, `400/401/403/404/409/500/503`, HTML del Dashboard) simulando bordes externos con registro expreso de limitaciones.
 3. **Carga HTTP y Estrés (`load-test-hito3.js` + `sprint3.test.js`):** Ráfaga concurrente `N=20` usuarios WhatsApp y `N=50` usuarios HTTP concurrentes × `10` rondas (`500` requests + `20` sondas de intrusión).
 4. **Aceptación Real en Vivo (UAT):** Verificación extremo a extremo sobre `https://bot-triage-interchile.onrender.com` + WhatsApp `+56 9 7235 2751` junto a Benjamín Yáñez y docentes.
 
 ### 11.3. Plan de Gestión de la Configuración y Control de Cambios
 
-Todo código y documentación vive bajo **Git Flow** (`main`, `develop`, ramas `feat/AAI-*`), protegido mediante `.gitignore` sobre secretos (`.env`, `logs/`, `scripts/` locales), tags semánticos (`v1.0.0-sprint1` .. `v3.2.0-defensa`) y un flujo formal de **5 etapas de control de cambios**: (1) Hallazgo en Review / Benjamín -> (2) Evaluación técnica/ADR -> (3) Formalización en Jira con criterios BDD -> (4) Rama dedicada + Jest `100% PASS` -> (5) Evidencia adjunta + cierre en acta.
+Todo código y documentación vive bajo **Git Flow** (`main`, `develop`, ramas `feat/AAI-*`), protegido mediante `.gitignore` sobre secretos (`.env`, `logs/`, `scripts/` locales), tags semánticos (`v1.0.0-sprint1` .. `v3.3.0-final`) y un flujo formal de **5 etapas de control de cambios**: (1) Hallazgo en Review / Benjamín -> (2) Evaluación técnica/ADR -> (3) Formalización en Jira con criterios BDD -> (4) Rama dedicada + Jest `100% PASS` -> (5) Evidencia adjunta + cierre en acta.
 
 ### 11.4. Plan de Monitoreo y Control
 
@@ -391,7 +391,7 @@ La matriz viva (Tabla 11) evolucionó a lo largo de los tres Sprints controlando
 | **R-14** | Latencia alta (`> 4 s`) de LLM | `RNF-01` · `OE-1` | 6 (Medio) | Elección empírica de `gemini-2.5-flash` (`~2,67 s` prom.) + `conTimeout(12000)` + registro SLA. | **Controlado (`~2,67 s`)** |
 | **R-15** | **Atraso externo del ERP Kronos 2.0** | `RF-05..07` · `OE-4` | **9 (Crítico)** | Contrato `KRON2-152` desacoplado + **autonomía operativa total** en Dashboard y Agenda Benjamín. | **Materializado y Mitigado (`Exitoso`)** |
 | **R-17** | Colapso RAM (512 MB) al generar PDF | `RF-04` · `OE-3` | 6 (Medio) | Ensamblador binario `%PDF-1.4` en memoria (`< 5 ms`, `p95=122,67 ms`) descartando Chromium. | **Cerrado** |
-| **R-18 / R-19** | Condiciones de carrera (`PATCH`) y topones citas | `RF-05/06` · `OE-4` | 4–6 (Medio) | Optimista `expected_updated_at` (`409`), `SELECT FOR UPDATE` e índice `uq_reuniones_slot_activo`. | **Cerrado (`98/98 PASS`)** |
+| **R-18 / R-19** | Condiciones de carrera (`PATCH`) y topones citas | `RF-05/06` · `OE-4` | 4–6 (Medio) | Optimista `expected_updated_at` (`409`), `SELECT FOR UPDATE` (1–5h + DnD) e índice `uq_reuniones_slot_activo`. | **Cerrado (`105/105 PASS`)** |
 
 ---
 
@@ -504,48 +504,48 @@ Se ejecutaron **24 pruebas funcionales (`CP-S2-01..24`, `PLAN_DE_PRUEBAS_SPRINT2
 
 ---
 
-## 13.3. Iteración 3 — Sprint 3 y Cierre Comercial Productivo: PDF, Agenda `409`, SLA, Contingencia `R-15` y Verificación Final (`34 SP` + `v3.2.0-defensa`)
+## 13.3. Iteración 3 — Sprint 3 y Cierre UX Productivo: PDF, Agenda `409`, SLA, Contingencia `R-15` y Verificación Final (`34 SP` + `v3.3.0-final`)
 
 ### 1) Planificación (`Sprint 3`)
-- **Periodo y Cadencia:** `09 al 24 de noviembre de 2026` (**2 semanas de Sprint** en Jira + ventana de refinamiento post-review comercial y cierre pre-defensa del `25 nov` al `08 dic 2026`).
+- **Periodo y Cadencia:** `09 al 24 de noviembre de 2026` (**2 semanas de Sprint** en Jira + ventana de refinamiento comercial y UX pre-defensa del `25 nov` al `12 dic 2026`).
 - **Sprint Goal Cuantitativo:** Consolidar el cierre operativo comercial con 4 metas medibles (`AGENTS.md`): (1) Latencia media bot **`< 4,0 s`**, (2) Efectividad arnés Kronos **`100%`**, (3) Éxito bajo estrés **`N=20 > 99%`** y (4) Generación y descarga **`100%` exitosa de cotizaciones `%PDF-1.4`**.
 - **HUs, Criterios Verificables y Estimación:** `5` elementos principales totalizando **`34 SP`** descompuestos en **`16` subtareas técnicas (`AAI-86` a `AAI-105`, `48,0 h` estimadas)**: `AAI-25 [INT-HU-05]` (`8 SP`, Cotizador + PDF), `AAI-90 [INT-HU-19]` (`8 SP`, Estados/Visitas + `KRON2-152` Contingencia `R-15`), `AAI-94 [INT-HU-22]` (`5 SP`, Métricas SLA + Auditoría QA), `AAI-102 [INT-HU-23]` (`8 SP`, Agenda Benjamín) y `AAI-98 [INT-TSK-03]` (`5 SP`, Concurrencia `N=20` e Informe Formal).
 
-### 2) Diseño y Ejecución (`Sprint 3 + Consolidación v3.2.0-defensa`)
-- **Diagramas Formales del Incremento:** Se construyó la vista integrativa E2E (`Figura 8`), máquina de estados dual `casos_triage` / `reuniones` (`Figura 9`), esquema de 5 tablas con **RLS** (`Figura 7`) y topología física final (`Figura 10`).
+### 2) Diseño y Ejecución (`Sprint 3 + Consolidación v3.3.0-final`)
+- **Diagramas Formales del Incremento:** Se construyó la vista integrativa E2E (`Figura 8`), máquina de estados dual `casos_triage` / `reuniones` (`Figura 9`), esquema de 5 tablas con **RLS** y sucursal/duración (`Figura 7`) y topología física final (`Figura 10`).
 - **Backlog Inicial vs. Final y Gestión de Desviaciones:**
   1. **Contingencia `R-15` Activada (`AAI-90`, `AAI-102`):** Ante la indisponibilidad externa de Kronos 2.0, se integró el adaptador `src/kronos.js` (`5 s` timeout + fallback local), el **PR `#5` de `Benjafyl` (`f911dcb`)** cumpliendo el contrato cursor `KRON2-152`, y la autogestión completa en `public/dashboard.html`.
   2. **Feedback Review Docente (`AAI-94`):** Por observación de la Prof. Sarita González (*"Benjamín no requiere ver latencias técnicas en su operación"*), se rediseñó la UI dejando en portada **exclusivamente 4 KPIs comerciales** y aislando la telemetría en el botón colapsable **`Auditoría QA (ISO 25010)`** (`ADR-06`, commit `9ea54db`). Por coherencia con ese ajuste de alcance en el tablero comercial, `AAI-94` figura `Listo` en Jira pero separada de los 4 ítems comerciales del contenedor Sprint 3 (`29 SP` + `5 SP` QA = `34 SP`).
-  3. **Evolución Comercial Real Post-Review (`6bfccbc` -> `v3.2.0-defensa`):** Validación con Benjamín Yáñez derivó en: carga de **34 ítems preventivos oficiales (`D01–E02`)** en `src/cotizador.js` (p. ej. Split muro `D01`: `$60.000 + $11.400 = $71.400 CLP`), regla estricta **Opción A (`null`)** en Proyectos/Instalaciones/Reparaciones/`Rooftop > 50 TR`, abandono de menús numéricos rígidos `1/2` en citas en favor de diálogo libre, diferenciación *Online (Google Meet/Zoom)* vs *Presencial (dirección física obligatoria `HTTP 400 LUGAR_PRESENCIAL_REQUERIDO`)*, y cierre de la deuda `DT-02` migrando memoria multi-turno (`public.conversaciones_bot`) y deduplicación (`public.webhook_mensajes_procesados`) a PostgreSQL con **Row-Level Security (`RLS`)**.
+  3. **Evolución Comercial y UX Pre-Defensa (`6bfccbc` -> `8dcb4d3` / `v3.3.0-final`):** Validación continua con Benjamín Yáñez y pruebas de usabilidad derivó en: carga de **34 ítems preventivos oficiales (`D01–E02`)** en `src/cotizador.js` (p. ej. Split muro `D01`: `$60.000 + $11.400 = $71.400 CLP`), regla estricta **Opción A (`null`)** en Proyectos/Instalaciones/Reparaciones/`Rooftop > 50 TR`, abandono de menús numéricos `1/2` en citas, cierre de `DT-02` (`conversaciones_bot` + `webhook_mensajes_procesados` con `RLS`), simplificación de Tickets a **4 filtros reales (`Pendientes`, `Agendados`, `Resueltos`, `Todos`)** + ingreso manual **`+ Nuevo Ticket`** (`POST /api/tickets`), almacenamiento de **sucursal y contacto propios por folio** en `casos_triage` (`20261212020000`), y unificación del calendario con visitas multi-hora **`1h–5h`** (`duracion_bloques`) y **reprogramación atómica Drag & Drop** (`FOR UPDATE 409`).
   4. **Control de Horas Real:** Las `16` subtareas registraron **`17h 15m`** efectivas en *worklog* de Jira (evidenciado en `Anexo A-1`) con `1` rama Git y captura adjunta por cada avance (`CM-01`).
 
-### 3) Pruebas, Regresión, Concurrencia y *DoD* (`Sprint 3 + v3.2.0-defensa`)
+### 3) Pruebas, Regresión, Concurrencia y *DoD* (`Sprint 3 + v3.3.0-final`)
 
-La verificación integral automatizada ejecutada post-cambios sobre la versión final `v3.2.0-defensa` mediante `npx jest --coverage --runInBand --detectOpenHandles` certificó **`9/9` suites y `98/98` tests PASS (`0 failed`, `0 skipped`, `9,728 s` en verificación final / `8,677 s` en consola Windows `Anexo A-9`)**, con cobertura global de **`90,61%` de líneas** (`88,03%` statements · `75,04%` branches · `90,47%` functions): **`100%`** en `src/agenda.js` y `src/metricsStore.js`, **`98,01%`** en `src/pdfGenerator.js`, **`97,59%`** en `src/arneses.js`, **`92,21%`** en `src/server.js`, **`91,21%`** en `src/cotizador.js`, **`89,79%`** en `src/brain.js`, **`88,88%`** en `src/kronos.js` y **`79,51%`** en `src/db.js`.
+La verificación integral automatizada ejecutada post-cambios sobre la versión final `v3.3.0-final` mediante `npx jest --coverage --verbose=false --runInBand --silent` certificó **`9/9` suites y `105/105` tests PASS (`0 failed`, `0 skipped`, `7,205 s` en consola Windows `Anexo A-9`)**, con cobertura global de **`90,43%` de líneas** (`88,02%` statements · `74,50%` branches · `90,18%` functions): **`100%`** en `src/metricsStore.js`, **`98,01%`** en `src/pdfGenerator.js`, **`97,59%`** en `src/arneses.js`, **`95,81%`** en `src/agenda.js`, **`92,53%`** en `src/server.js`, **`91,21%`** en `src/cotizador.js`, **`89,79%`** en `src/brain.js`, **`88,88%`** en `src/kronos.js` y **`82,24%`** en `src/db.js`.
 
-Adicionalmente, el benchmark de carga (`docs/calidad/load-test-hito3.js`, commit `1212829`) validó **`N=50` usuarios HTTP concurrentes** (`500/500 OK`, `294,6 req/s`, **`p95 = 169,06 ms`**, descarga PDF `p95 = 122,67 ms`) y **`20/20` (`100%`)** bloqueos ante intentos de intrusión `401/403`. *(Limitación declarada con honestidad: tanto Jest como `load-test-hito3.js` ejecutan Express real pero simulan bordes externos de Gemini/Meta/Supabase; el flujo vivo real contra Supabase, Meta y Gemini se validó aparte en Render, alcanzando **`~2,67 s` promedio** en WhatsApp `+56 9 7235 2751` según `metricsStore.js`).* Durante el ciclo se detectaron y cerraron cuatro defectos relevantes (`D-01` enum vacío Gemini `c7167be`; `D-02` `/reset` sin cerrar fila `en_proceso` `92eb4ff`; `D-03` orden de sugerencias horarias `04:00 AM` `1212829`; `D-04` vulnerabilidades transitivas remediadas vía `npm audit fix` bajando a `0` críticas/`0` altas; más refactor de fechas hábiles dinámicas en `test/db-contrato.test.js`, `539a45a`), consolidados en la Tabla 14.
+Adicionalmente, el benchmark de carga (`docs/calidad/load-test-hito3.js`, commit `1212829`) validó **`N=50` usuarios HTTP concurrentes** (`500/500 OK`, `294,6 req/s`, **`p95 = 169,06 ms`**, descarga PDF `p95 = 122,67 ms`) y **`20/20` (`100%`)** bloqueos ante intentos de intrusión `401/403`. *(Limitación declarada con honestidad: tanto Jest como `load-test-hito3.js` ejecutan Express real pero simulan bordes externos de Gemini/Meta/Supabase; el flujo vivo real contra Supabase, Meta y Gemini se validó aparte en Render, alcanzando **`~2,67 s` promedio** en WhatsApp `+56 9 7235 2751` según `metricsStore.js`).* Durante el ciclo se detectaron y cerraron cinco defectos/mejoras críticas (`D-01` enum vacío Gemini `c7167be`; `D-02` `/reset` sin cerrar fila `en_proceso` `92eb4ff`; `D-03` orden de sugerencias horarias `04:00 AM` `1212829`; `D-04` vulnerabilidades transitivas vía `npm audit fix` bajando a `0` críticas/`0` altas + fechas hábiles dinámicas `539a45a`; y `D-05` aislamiento de `cliente_nombre`/`sucursal_*` por folio `8dcb4d3` + E.164 `+56`/internacional `f7b7469`), consolidados en la Tabla 14.
 
-*Tabla 14: Matriz de trazabilidad de pruebas, concurrencia, DoD y Review — Sprint 3 y cierre v3.2.0-defensa.*
+*Tabla 14: Matriz de trazabilidad de pruebas, concurrencia, DoD y Review — Sprint 3 y cierre v3.3.0-final.*
 
 | HU / Ticket | CA | Diagrama | Caso de Prueba | Esperado vs. Obtenido | Resultado | DoD | Review |
 | --- | --- | --- | --- | --- | :---: | :---: | --- |
 | **`AAI-25` (`INT-HU-05`)** Cotizador 34 ítems & `%PDF-1.4` | `CA-1..4` | Fig. 6, Fig. 8 | `CP-HU05-01..09`, `CP-NEG-03` (`sprint3.test.js`) | *Esp.:* Calcular `D01–E02` + IVA `19%`, retornar `null` en Opción A / `[dato por confirmar]` y emitir `%PDF-1.4 < 3s`. *Obt.:* Folio `#6 D01 = $71.400 CLP` real (`Anexo A-6/A-7`), PDF unitario `< 5 ms`, carga `p95 = 122,67 ms`. | **PASS** | **Cumple** (`Listo`) | Aprobado Benjamín y Review `24-11-2026` |
-| **`AAI-90` (`INT-HU-19`)** Estados, Visitas `409` & `KRON2-152` | `CA-1..4` | Fig. 8, Fig. 9 | `CP-HU19-01..06`, `CP-NEG-04` (`db-contrato.test.js`) | *Esp.:* Token Bearer aislado (`401/503`), cursor keyset sin duplicados, exigir hora al agendar (`400`) y bloquear colisión `PATCH` (`409`). *Obt.:* `6/6` API + `db-contrato` PASS (`Anexo A-1/A-8`). | **PASS** | **Cumple** (`Listo`) | Aprobado `24-11-2026` |
-| **`AAI-94` (`INT-HU-22`)** Métricas SLA & Panel QA ISO 25010 | `CA-1..4` | Fig. 6, Fig. 8 | `CP-HU22-01..10` (`hu22-metricas-sla.test.js`) | *Esp.:* Calcular SLA `< 4s`, alertar `> 4000 ms` sin cortar chat, y separar 4 KPIs Negocio de `#btn-toggle-qa`. *Obt.:* `10/10 PASS` (`100%` cob. `metricsStore.js`, `Anexo A-8`). | **PASS** | **Cumple** (`Listo` QA) | Aprobado post-Review `24-11-2026` |
-| **`AAI-102` (`INT-HU-23`)** Agenda Benjamín `409` & Modalidad | `CA-1..4` | Fig. 7, Fig. 8, Fig. 9 | `CP-HU23-01..14`, `CP-NEG-05` (`hu23-reuniones-agenda.test.js`) | *Esp.:* L–V `09–12/14–18`, rechazar `04:00 AM`/colación/sábado (`400`), exigir lugar en *Presencial*, bloquear `FOR UPDATE` (`409` + 3 sugerencias). *Obt.:* `14/14 PASS` (`100%` `agenda.js`, `#R-1` vivo `Anexo A-8`). | **PASS** | **Cumple** (`Listo`) | Validado `24-11` + `26-11-2026` |
-| **`AAI-98` (`INT-TSK-03`)** Concurrencia `N=20`, Carga `N=50`, Regresión | `CA-1..4` | Fig. 6..10 | `N=20` WA (`sprint3.test.js`), `N=50` carga HTTP + `9/9` regresión S1–S3 | *Esp.:* `20/20` HTTP 200 sin cruce, `p95 <= 2s`, `0` críticos `npm audit`, `98/98 PASS` global. *Obt.:* `20/20` OK, `p95 = 169,06 ms`, `98/98 PASS` (`90,61%` líneas, `Anexo A-9`). | **PASS** | **Cumple** (`Listo`) | Aprobado cierre `v3.1` / `v3.2` |
+| **`AAI-90` (`INT-HU-19`)** Estados, Visitas `409`, Manual & `KRON2-152` | `CA-1..4` + UX | Fig. 8, Fig. 9 | `CP-HU19-01..06`, `+ Nuevo Ticket`, sucursal por folio (`db-contrato.test.js`, `integracion.test.js`) | *Esp.:* Token Bearer aislado (`401/503`), cursor keyset, `409` versión/visita, alta manual y sucursal independiente. *Obt.:* `12/12 db-contrato` y `16/16 integracion` PASS (`Anexo A-1/A-8`). | **PASS** | **Cumple** (`Listo`) | Aprobado `24-11` + `12-12-2026` |
+| **`AAI-94` (`INT-HU-22`)** Métricas SLA & Panel QA ISO 25010 | `CA-1..4` | Fig. 6, Fig. 8 | `CP-HU22-01..10` (`hu22-metricas-sla.test.js`) | *Esp.:* Calcular SLA `< 4s`, alertar `> 4000 ms` sin cortar chat, y separar 4 KPIs Negocio de `#btn-toggle-qa`. *Obt.:* `10/10 PASS` (`100%` cob. `metricsStore.js`, `Anexo A-8d`). | **PASS** | **Cumple** (`Listo` QA) | Aprobado post-Review `24-11-2026` |
+| **`AAI-102` (`INT-HU-23`)** Agenda Benjamín `409`, Multi-hora & DnD | `CA-1..4` + UX | Fig. 7, Fig. 8, Fig. 9 | `CP-HU23-01..16`, rango `1–5h`, Drag & Drop (`hu23-reuniones-agenda.test.js`, `db-contrato.test.js`) | *Esp.:* L–V `09–12/14–18`, rechazar `04:00 AM`/colación (`400`), multi-hora `rowspan`, `FOR UPDATE` (`409` + 3 sugerencias). *Obt.:* `16/16 PASS` (`95,81%` `agenda.js`, `#10 2h` vivo `Anexo A-8c`). | **PASS** | **Cumple** (`Listo`) | Validado `24-11` + `12-12-2026` |
+| **`AAI-98` (`INT-TSK-03`)** Concurrencia `N=20`, Carga `N=50`, Regresión | `CA-1..4` | Fig. 6..10 | `N=20` WA (`sprint3.test.js`), `N=50` carga HTTP + `9/9` regresión S1–S3 | *Esp.:* `20/20` HTTP 200 sin cruce, `p95 <= 2s`, `0` críticos `npm audit`, `105/105 PASS` global. *Obt.:* `20/20` OK, `p95 = 169,06 ms`, `105/105 PASS` (`90,43%` líneas, `Anexo A-9`). | **PASS** | **Cumple** (`Listo`) | Aprobado cierre `v3.1`–`v3.3` |
 
 ### 4) Review, Aceptación y Liberación (`Sprint 3`)
-- **Fecha y Participantes:** `24 de noviembre de 2026` (cierre formal S3) y validaciones comerciales `26–30 de noviembre de 2026`; **Benjamín Yáñez Lasalvia (InterChile)**, **Prof. Sarita González Catalán**, **Prof. Matías Vargas Marín** y **Carlos González Salgado**.
-- **Aceptación y Feedback Aplicado:** Benjamín aprobó la estética corporativa del PDF y la interfaz simplificada con 2 pestañas (`Tickets` / `Agenda Benjamín`), validando en vivo la carga de las **34 tarifas (`D01–E02`)**, **Opción A** y diálogo sin menús `1/2` en citas (`Folio #6 $71.400 CLP` y `#R-1`). Docencia validó la separación Negocio vs. Panel **Auditoría QA (ISO 25010)** y la trazabilidad completa en `INFORME_DE_PRUEBAS_SPRINT_3.md`.
-- **Versiones y Enlaces Verificables:** `v3.0.0-sprint3` (`2026-11-09`), `v3.1.0-sprint3-cierre` (`2026-11-23`) y liberación final **`v3.2.0-defensa`** (`2026-12-08`, fusionada en `main` bajo commit `1cb8645` / `develop` `70741cc` — `Anexo A-10`).
+- **Fecha y Participantes:** `24 de noviembre de 2026` (cierre formal S3) y validaciones comerciales `26 nov – 12 dic 2026`; **Benjamín Yáñez Lasalvia (InterChile)**, **Prof. Sarita González Catalán**, **Prof. Matías Vargas Marín** y **Carlos González Salgado**.
+- **Aceptación y Feedback Aplicado:** Benjamín aprobó la estética corporativa del PDF y la interfaz simplificada en **4 filtros de Tickets** (`Pendientes`, `Agendados`, `Resueltos`, `Todos`) con **`+ Nuevo Ticket`** y **Agenda unificada L–V (`1h–4h` + Drag & Drop)**, validando las **34 tarifas (`D01–E02`)**, **Opción A**, sucursal independiente por folio (`#10 Edificio Apoquindo` en Villa Alemana `2h`) y `#6 $71.400 CLP`. Docencia validó la separación Negocio vs. Panel **Auditoría QA (ISO 25010)** y la trazabilidad completa en `INFORME_DE_PRUEBAS_SPRINT_3.md`.
+- **Versiones y Enlaces Verificables:** `v3.0.0-sprint3` (`2026-11-09`), `v3.1.0-sprint3-cierre` (`2026-11-23`), `v3.2.0-defensa` (`2026-12-08`) y liberación final **`v3.3.0-final`** (`2026-12-12`, fusionada `develop` $\longrightarrow$ `main` — `Anexo A-10`).
 
 ### 5) Retrospectiva y Mejora Continua (`Sprint 3`)
-- **Cumplimiento de Compromisos de Retrospectiva 2:** Se ejecutó el **100% de `CM-01` a `CM-04`** (ramas `feat/AAI-*` dedicadas, worklog + evidencias en Jira, `--coverage` al `90,61%`, contingencia `R-15` operativa e informe formal de pruebas separado). Además, se cerró `DT-02` migrando memoria conversacional y deduplicación hacia PostgreSQL con `RLS`, y el incidente real pre-defensa del `08 dic` (*pausa Supabase Free por 7 días sin uso*, `R-08`) permitió establecer un protocolo explícito de verificación `/healthz` previa a presentaciones.
+- **Cumplimiento de Compromisos de Retrospectiva 2:** Se ejecutó el **100% de `CM-01` a `CM-04`** (ramas `feat/AAI-*` dedicadas, worklog + evidencias en Jira, `--coverage` al `90,43%`, contingencia `R-15` operativa e informe formal de pruebas separado). Además, se cerró `DT-02` migrando memoria conversacional y deduplicación hacia PostgreSQL con `RLS`, y el incidente real pre-defensa del `08 dic` (*pausa Supabase Free por 7 días sin uso*, `R-08`) permitió establecer un protocolo explícito de verificación `/healthz` previa a presentaciones.
 
 ### 6) Cierre (`Sprint 3`)
 - **Sprint Goal Alcanzado:** **Sí (`4/4` metas cuantitativas cumplidas y superadas)**.
-- **Balance de Backlog:** **`97 / 97 SP`** funcionales y técnicos del MPV implementados, testeados (`98/98 PASS`) y marcados **`Listo`** en Jira (`24` S1 + `39` S2 + `29` S3 tablero + `5` `AAI-94` QA); pendientes declarados únicamente como evolución futura (`DT-01` endpoint remoto Kronos 2.0, `DT-03` upgrade mayor a `express@5`, `DT-04` recordatorios 24 h HSM y OCR/voz).
+- **Balance de Backlog:** **`97 / 97 SP`** funcionales y técnicos del MPV implementados, testeados (`105/105 PASS`) y marcados **`Listo`** en Jira (`24` S1 + `39` S2 + `29` S3 tablero + `5` `AAI-94` QA); pendientes declarados únicamente como evolución futura (`DT-01` endpoint remoto Kronos 2.0, `DT-03` upgrade mayor a `express@5`, `DT-04` recordatorios 24 h HSM y OCR/voz).
 
 ---
 
@@ -553,33 +553,33 @@ Adicionalmente, el benchmark de carga (`docs/calidad/load-test-hito3.js`, commit
 
 ## 14. Cumplimiento de Objetivos Específicos (`C10`)
 
-La Tabla 15 contrasta directamente cada Objetivo Específico SMART definido en la Sección 5.2 contra los resultados medidos al cierre (`v3.2.0-defensa`), las evidencias auditables en repositorio/nube y su conclusión fundamentada.
+La Tabla 15 contrasta directamente cada Objetivo Específico SMART definido en la Sección 5.2 contra los resultados medidos al cierre (`v3.3.0-final`), las evidencias auditables en repositorio/nube y su conclusión fundamentada.
 
 *Tabla 15: Cumplimiento cuantitativo y conclusión por cada Objetivo Específico SMART.*
 
-| Objetivo Asociado (SMART) | Meta Acordada | Resultado Real Medido (`v3.2.0-defensa`) | Evidencia Verificable y Registro | Conclusión |
+| Objetivo Asociado (SMART) | Meta Acordada | Resultado Real Medido (`v3.3.0-final`) | Evidencia Verificable y Registro | Conclusión |
 | --- | --- | --- | --- | :---: |
-| **OE-1 · Admisión 24/7 y Triage Multi-Turno** (`CA-01`, `CA-02` · Plazo S3) | Reducir $\ge 70\%$ tiempo primera respuesta (`< 4,0 s` prom., `100%` Webhook `200`) y $\ge 95\%$ completitud en fichas cotizables. | Latencia promedio medida en vivo Render+Gemini **`~2,67 s`** (`> 99%` reducción frente a `4–12 h`); `100%` recepción `HMAC-SHA256` válida (`p95 = 239,65 ms` bajo `N=50` carga HTTP); `100%` completitud (`4/4`) en solicitudes preventivas catalogadas (`66,7%` global en `N=6` tickets vivos incl. emergencia y consulta agenda). | `src/metricsStore.js` (`Anexo A-8`), `docs/calidad/load-test-report.json`, `test/interchile.test.js`, `test/memoria-persistente.test.js` y `Anexo A-6` | **Cumple** |
+| **OE-1 · Admisión 24/7 y Triage Multi-Turno** (`CA-01`, `CA-02` · Plazo S3) | Reducir $\ge 70\%$ tiempo primera respuesta (`< 4,0 s` prom., `100%` Webhook `200`) y $\ge 95\%$ completitud en fichas cotizables. | Latencia promedio medida en vivo Render+Gemini **`~2,67 s`** (`> 99%` reducción frente a `4–12 h`); `100%` recepción `HMAC-SHA256` válida (`p95 = 239,65 ms` bajo `N=50` carga HTTP); **`100%` (`2/2`)** completitud en preventivas catalogadas (`#1/#6`) y sucursal completa en manual (`#10`) sobre muestra curada `N=5` (`#4` sanitiza equipo a `[dato por confirmar]`). | `src/metricsStore.js` (`Anexo A-8d`), `docs/calidad/load-test-report.json`, `test/interchile.test.js`, `test/memoria-persistente.test.js` y `Anexo A-6` | **Cumple** |
 | **OE-2 · Arnés Anti-Alucinación Kronos** (`RT-01` · Plazo S2–S3) | Interceptar **`100%`** de marcas, tipos o repuestos inventados convirtiéndolos a `[dato por confirmar]` sin mutar objetos base. | **`100%` de entidades no catalogadas sanitizadas** en `15/15` casos automatizados (`97,59%` cobertura de líneas en `src/arneses.js`); validado en vivo con emergencia `#4` (`[dato por confirmar]`). *(Opera con catálogo local validado mientras Kronos libera URL productiva: `DT-01`)*. | `test/arneses.test.js`, `src/kronos.js` (`88,88%` lín.), `logs/alucinaciones.log`, `Anexo A-5` y `Anexo A-8` | **Cumple** *(con adaptador local `DT-01` declarado)* |
-| **OE-3 · Cotizador 34 Ítems y Ficha `%PDF-1.4`** (`CA-03` · Plazo S3) | **`100%`** exactitud CLP + IVA `19%`, retorno `null` en **Opción A** y descarga PDF `< 3,0 s`. | **`100%` exactitud aritmética** en los `34` códigos `D01–E02` y `null` en proyectos/equipos por confirmar (`91,21%` líneas en `cotizador.js`); ensamblado binario `%PDF-1.4` en `< 5 ms` (`98,01%` líneas) con **`p95 = 122,67 ms`** bajo `N=50` carga HTTP (`125/125 OK`). | `src/cotizador.js`, `src/pdfGenerator.js`, `test/sprint3.test.js`, `docs/defensa_evidencias/real_ficha_ticket_6.pdf` (`$71.400 CLP`), `Anexo A-7` | **Cumple** |
-| **OE-4 · Autonomía `R-15`, Agenda `409` y Calidad** (`CA-03` · Plazo S3) | `0` topones agenda (`409`), $\ge 99\%$ éxito `N=20`, `0` vulns críticas/altas y $\ge 70\%$ cobertura Jest. | **`0` topones** (`14/14 PASS`, `100%` cobertura `src/agenda.js`, bloqueo `FOR UPDATE` + `uq_reuniones_slot_activo`); **`20/20` (`100%`)** en ráfaga WA `N=20`; **`500/500 OK`** en carga HTTP `N=50` (`p95 = 169,06 ms`); **`20/20`** ataques denegados y `0` vulns crít/altas (`npm audit`); **`98/98 PASS` (`90,61%` líneas)**. | `test/hu23-reuniones-agenda.test.js`, `test/hu22-metricas-sla.test.js`, `test/db-contrato.test.js`, `docs/calidad/npm-audit-hito3.json`, `Anexo A-8`, `Anexo A-9` | **Cumple** |
+| **OE-3 · Cotizador 34 Ítems y Ficha `%PDF-1.4`** (`CA-03` · Plazo S3) | **`100%`** exactitud CLP + IVA `19%`, retorno `null` en **Opción A** y descarga PDF `< 3,0 s`. | **`100%` exactitud aritmética** en los `34` códigos `D01–E02` y `null` en proyectos/equipos por confirmar (`91,21%` líneas en `cotizador.js`); ensamblado binario `%PDF-1.4` en `< 5 ms` (`98,01%` líneas) con **`p95 = 122,67 ms`** bajo `N=50` carga HTTP (`125/125 OK`) y descarga viva `54,5 KB` (`Folio #6`). | `src/cotizador.js`, `src/pdfGenerator.js`, `test/sprint3.test.js`, `docs/defensa_evidencias/real_ficha_ticket_6.pdf` (`$71.400 CLP`), `Anexo A-7/A-8d` | **Cumple** |
+| **OE-4 · Autonomía `R-15`, Agenda `409` y Calidad** (`CA-03` · Plazo S3) | `0` topones agenda (`409`), $\ge 99\%$ éxito `N=20`, `0` vulns críticas/altas y $\ge 70\%$ cobertura Jest. | **`0` topones** (`16/16 PASS` en `hu23-reuniones-agenda`, `95,81%` líneas `agenda.js`, bloqueo `FOR UPDATE` + multi-hora `1–5h` + DnD); **`20/20` (`100%`)** en ráfaga WA `N=20`; **`500/500 OK`** en carga HTTP `N=50` (`p95 = 169,06 ms`); **`20/20`** ataques denegados y `0` vulns crít/altas; **`105/105 PASS` (`90,43%` líneas)**. | `test/hu23-reuniones-agenda.test.js`, `test/hu22-metricas-sla.test.js`, `test/db-contrato.test.js`, `docs/calidad/npm-audit-hito3.json`, `Anexo A-8`, `Anexo A-9` | **Cumple** |
 
 ---
 
 ## 15. Estado Final del Producto Mínimo Viable (`C11`)
 
-Al cierre académico y comercial (`Diciembre de 2026`), el Producto Mínimo Viable se encuentra **desplegado en producción estable y verificable** bajo la versión etiquetada **`v3.2.0-defensa`** (`https://github.com/Afkllife2/bot-triage-interchile/releases/tag/v3.2.0-defensa`, rama `main` commit `1cb8645` / `develop` `70741cc`), accesible públicamente vía `https://bot-triage-interchile.onrender.com/dashboard` (`/healthz` responde `200 OK`) y atendiendo el canal oficial WhatsApp Business **`+56 9 7235 2751`**.
+Al cierre académico y comercial (`Diciembre de 2026`), el Producto Mínimo Viable se encuentra **desplegado en producción estable y verificable** bajo la versión etiquetada **`v3.3.0-final`** (`https://github.com/Afkllife2/bot-triage-interchile/releases/tag/v3.3.0-final`, rama `main` sincronizada desde `develop`), accesible públicamente vía `https://bot-triage-interchile.onrender.com/dashboard` (`/healthz` responde `200 OK`) y atendiendo el canal oficial WhatsApp Business **`+56 9 7235 2751`**.
 
-La arquitectura productiva integra **10 módulos de aplicación** (`src/*.js` + `public/dashboard.html`) respaldados por **5 tablas en PostgreSQL (Supabase AWS `us-east-2`)** (`clientes`, `casos_triage`, `reuniones`, `conversaciones_bot` [RLS], `webhook_mensajes_procesados` [RLS]). La Tabla 16 resume el estado verificado del alcance comprometido versus las capacidades parciales y deudas técnicas inventariadas.
+La arquitectura productiva integra **10 módulos de aplicación** (`src/*.js` + `public/dashboard.html`) respaldados por **5 tablas en PostgreSQL (Supabase AWS `us-east-2`, `7` migraciones SQL)** (`clientes`, `casos_triage`, `reuniones`, `conversaciones_bot` [RLS], `webhook_mensajes_procesados` [RLS]). La Tabla 16 resume el estado verificado del alcance comprometido versus las capacidades parciales y deudas técnicas inventariadas.
 
-*Tabla 16: Estado final verificado del Producto Mínimo Viable (v3.2.0-defensa).*
+*Tabla 16: Estado final verificado del Producto Mínimo Viable (v3.3.0-final).*
 
 | Bloque Funcional / Componente | Estado Final Verificado | Alcance y Evidencia Real |
 | --- | :---: | :--- |
 | Admisión WhatsApp (`HMAC-SHA256`), Deduplicación `wamid` e Historial PostgreSQL `RLS` | **Completo** | Canal `+56 9 7235 2751` activo 24/7; cerró deuda `DT-02` migrando sesión/dedupe desde RAM a Postgres (`test/memoria-persistente.test.js`). |
 | Motor Conversacional `Gemini 2.5 Flash + Zod`, Menús Meta (`7` líneas) y Handoff `HU-06` | **Completo** | Diálogo libre natural sin menús `1/2` en citas; derivación silenciosa con correo/teléfono de Benjamín. |
 | Arnés Anti-Alucinaciones (`src/arneses.js`) y Cotizador `34` Ítems + `%PDF-1.4` | **Completo** | Códigos `D01–E02` + IVA `19%`, regla Opción A (`null`), tolerancia typos/BTU y PDF corporativo `< 5 ms`. |
-| Contingencia `R-15`: Dashboard Web (`4 KPIs` Negocio + Panel QA) y Agenda L–V `409` | **Completo** | Autenticación Bearer aislada, cursor `KRON2-152`, visitas `409`, *Online/Presencial*, `ingresada -> confirmada -> completada`. |
+| Contingencia `R-15`: Dashboard Web (`4 filtros` + `+ Nuevo Ticket` + QA) y Agenda L–V `1–5h` + DnD | **Completo** | Bearer auth aislada, sucursal por folio, calendario semanal con bloques multi-hora (`rowspan`), Drag & Drop atómico `409` y Panel QA ISO 25010. |
 | Enlace en vivo al servidor externo ERP Kronos 2.0 (`DT-01`) | **Parcial (Desacoplado)** | Adaptador HTTP `GET /api/kronos/catalogo` (`5 s`) y API paginada `KRON2-152` implementados y cubiertos (`88,88%`); opera seguro con catálogo local. |
 | Imágenes adjuntas en WhatsApp (`tiene_fotos = true`) | **Parcial** | Registra marca visual y solicita detalle por texto; **sin** visión computacional OCR sobre placas. |
 | Facturación DTE SII, Pasarela Pago, Audios y Recordatorios HSM 24 h (`DT-04`) | **Excluidos (Futuro)** | Declarados explícitamente fuera de frontera del MPV desde `A2` (`docs/requerimientos.md`). |
@@ -591,16 +591,16 @@ La arquitectura productiva integra **10 módulos de aplicación** (`src/*.js` + 
 ### 16.1. Consolidación de Pruebas de Ingeniería y Atributos `ISO/IEC 25010`
 
 La validación integral combinó pruebas unitarias, integración, carga concurrente, seguridad y operación real en la nube (`Anexo A-9`):
-- **Mantenibilidad (`ISO/IEC 25010`):** Suite de **`9/9` archivos y `98/98` tests PASS** en `9,728 s` (`8,677 s` en Windows PowerShell), alcanzando **`90,61%` cobertura de líneas global** (`100%` en lógica crítica `agenda.js` y `metricsStore.js`, `98,01%` en `pdfGenerator.js` y `97,59%` en `arneses.js`).
+- **Mantenibilidad (`ISO/IEC 25010`):** Suite de **`9/9` archivos y `105/105` tests PASS** en `7,205 s` en Windows PowerShell (`Anexo A-9`), alcanzando **`90,43%` cobertura de líneas global** (`100%` en `metricsStore.js`, `98,01%` en `pdfGenerator.js`, `97,59%` en `arneses.js` y `95,81%` en `agenda.js`).
 - **Eficiencia de Desempeño:** Bajo `N=50` usuarios HTTP concurrentes (`500` requests en `load-test-hito3.js`), el servidor Express alcanzó **`294,6 req/s` con `0%` error** y **`p95 = 169,06 ms`** (`p95 = 122,67 ms` para emisión PDF), mientras la ráfaga WhatsApp `N=20` obtuvo **`20/20` respuestas `HTTP 200`** sin mezcla de contexto y la operación viva en Render promedió **`~2,67 s` (`< 4,0 s`)**.
-- **Fiabilidad y Seguridad:** **`20/20` (`100%`)** sondas de acceso sin `HMAC-SHA256` o `Bearer` rechazadas (`401/403/503`), `0` vulnerabilidades críticas ni altas en `npm audit`, `RLS` activo en tablas auxiliares de bot y `0` dobles reservas en pruebas concurrentes `FOR UPDATE` (`SQLSTATE 23505 -> 409`).
-- **Usabilidad:** Separación explícita en `/dashboard` entre **4 KPIs comerciales** para gerencia y **Panel Auditoría QA** (`#btn-toggle-qa`).
+- **Fiabilidad y Seguridad:** **`20/20` (`100%`)** sondas de acceso sin `HMAC-SHA256` o `Bearer` rechazadas (`401/403/503`), `0` vulnerabilidades críticas ni altas en `npm audit`, `RLS` activo en tablas auxiliares de bot y `0` dobles reservas en pruebas concurrentes `FOR UPDATE` (`SQLSTATE 23505 -> 409`), incluidas citas multi-hora (`1h–5h`) y reprogramación Drag & Drop.
+- **Usabilidad:** Separación explícita en `/dashboard` entre **4 KPIs comerciales** arriba, bandeja simplificada en **4 filtros (`Pendientes`, `Agendados`, `Resueltos`, `Todos`)** con `+ Nuevo Ticket` y **Panel Auditoría QA** (`#btn-toggle-qa`).
 
 ### 16.2. Validación Real con el Usuario Contraparte (Benjamín Yáñez Lasalvia)
 
 La contraparte real de **InterChile Clima SpA** validó el funcionamiento completo del sistema en producción y solicitó los ajustes comerciales integrados en la entrega final:
 1. Aprobación del formato oficial de **Ficha Técnica / Cotización `%PDF-1.4`** y carga de las **34 tarifas preventivas (`D01–E02`)** con política **Opción A** (cero montos cerrados inventados en proyectos complejos).
-2. Simplificación de la interfaz administrativa en dos vistas operativas (**`Tickets (6)`** y **`Agenda Benjamín (1)`**) y verificación en vivo sobre **Folio `#6`** (WhatsApp natural solicitando Split muro Daikin en Providencia -> `$60.000 + $11.400 = $71.400 CLP` en chat, reflejado en Dashboard y descargado íntegro desde `/api/tickets/6/pdf`, ver `Anexos A-6, A-7 y A-8`) y reserva **`#R-1`** (*Camila Rojas*, modalidad *Online*, origen *WhatsApp*). En la muestra vigente de `6` tickets reales almacenados tras la última puesta a punto en Supabase (`2026-12-11`), el **`100%` (`4/4`)** de las solicitudes preventivas capturó equipo, comuna y cotización exacta, mientras los **`2` casos restantes** (`#4` emergencia sin marca verificada -> `[dato por confirmar]` prioridad `Alta`, `#5` solicitud de agenda) evitaron al `100%` la emisión de montos cerrados erróneos.
+2. Simplificación de la interfaz administrativa en dos pestañas principales (**`Tickets (2 pend.)`** con filtros reales + **`+ Nuevo Ticket`**, y **`Agenda Benjamín (7)`** con bloques `1h–4h` y Drag & Drop) y verificación en vivo sobre **Folio `#6`** (`Split muro Daikin` -> `$71.400 CLP` en chat WhatsApp, bandeja `Todos (5)` y descarga viva `ficha-triage-6.pdf` de `54,5 KB` desde Render SSL, ver `Anexos A-6, A-7 y A-8`), junto al caso manual multi-sucursal **`#10 Edificio Apoquindo`** (`Villa Alemana · Los Salesianos 345`, bloque continuo `14:00–16:00 (2h)` el lunes `14 dic`). En la base depurada actual en Supabase (`5` folios curados `#1, #4, #6, #7, #10` + `7` reuniones comerciales activas), el **`100%` (`2/2`)** de preventivas catalogadas (`#1, #6`) emite monto CLP exacto y `#4/#7/#10` evitan al `100%` inventar tarifas cerradas fuera de catálogo.
 
 ---
 
@@ -611,7 +611,7 @@ La contraparte real de **InterChile Clima SpA** validó el funcionamiento comple
 1. **Sobre `OE-1` (Eficiencia y Usabilidad Conversacional):** Automatizar la admisión en WhatsApp Cloud API con `Gemini 2.5 Flash`, esquema `Zod` y memoria persistente en PostgreSQL redujo la primera respuesta desde horas (`4–12 h` fuera de horario) a **`~2,67 s` promedio (`SLA < 4,0 s`)**, eliminando menús numéricos rígidos en agendamiento y estructurando solicitudes ambiguas sin perder contexto tras reinicios de contenedor (`DT-02` cerrada).
 2. **Sobre `OE-2` (Fiabilidad y Seguridad Anti-Alucinaciones):** Se demostró empíricamente que desacoplar el modelo de lenguaje respecto de la validación técnica mediante un arnés determinista (`src/arneses.js`, **`97,59%`** cobertura, `15/15 PASS`) erradica la invención de marcas, equipos o repuestos en respuesta al cliente (`100%` sanitizado a `[dato por confirmar]`), respaldado por seguridad criptográfica de borde (`HMAC-SHA256`, `Bearer TRIAGE_API_TOKEN` y `0` vulnerabilidades críticas/altas en `npm audit`).
 3. **Sobre `OE-3` (Exactitud Financiera y Trazabilidad Documental):** Separar la aritmética comercial del LLM en `src/cotizador.js` (`34` ítems `D01–E02` y regla **Opción A `null`**) junto con el ensamblador binario `%PDF-1.4` (`98,01%` cobertura, `< 5 ms` ensamblado, `p95 = 122,67 ms` bajo `N=50` carga) garantizó `100%` exactitud tributaria (`IVA 19%`) y viabilidad operativa en instancias económicas de `512 MB` RAM.
-4. **Sobre `OE-4` (Autonomía `R-15`, Integridad ACID y Mantenibilidad):** Frente al atraso externo de Kronos 2.0 (`R-15`), el diseño modular sobre PostgreSQL (`SELECT FOR UPDATE`, índice único parcial `uq_reuniones_slot_activo`, concurrencia optimista `409`) y el portal operativo separado de **Auditoría QA (ISO 25010)** entregaron autonomía total con `0` topones horarios y **`90,61%` de cobertura global de líneas (`98/98` tests PASS)**, superando ampliamente el umbral de mantenibilidad del `70%`.
+4. **Sobre `OE-4` (Autonomía `R-15`, Integridad ACID y Mantenibilidad):** Frente al atraso externo de Kronos 2.0 (`R-15`), el diseño modular sobre PostgreSQL (`SELECT FOR UPDATE`, índice único parcial `uq_reuniones_slot_activo`, bloques `1h–5h`, sucursal por folio y concurrencia optimista `409`) junto al portal operativo separado de **Auditoría QA (ISO 25010)** entregaron autonomía total con `0` topones horarios y **`90,43%` de cobertura global de líneas (`105/105` tests PASS)**, superando ampliamente el umbral de mantenibilidad del `70%`.
 
 ### 17.2. Limitaciones y Trabajos Futuros Priorizados
 
@@ -676,8 +676,8 @@ Consolidado de capturas reales del tablero Jira `AAI`: 4 historias comerciales e
 
 *Anexo A-1: Tablero Jira AAI y avance real de subtareas cerradas del Sprint 3 con evidencias adjuntas.*
 
-### Anexo A-2 — Trazabilidad Git Real en GitHub y Consola Local (`v3.2.0-defensa`)
-Evidencia directa del grafo de commits semánticos, ramas activas (`main`, `develop`, `feat/AAI-*` y `PR #5` de `KRON2-152`) y consola PowerShell local al cierre.
+### Anexo A-2 — Trazabilidad Git Real en GitHub y Consola Local (`v3.3.0-final`)
+Evidencia directa del grafo de commits semánticos, ramas activas (`main`, `develop`, `feat/AAI-*` y `PR #5` de `KRON2-152`) y consola PowerShell local al cierre (`2026-12-12`).
 
 ![Anexo A-2a: Historial real de commits en GitHub](defensa_evidencias/real_github_commits.png)
 
@@ -726,35 +726,39 @@ Documento `%PDF-1.4` generado en memoria y descargado directamente desde producc
 
 *Anexo A-7: Primera página del PDF vivo generado para Folio #6 (Neto $60.000 + IVA $11.400 = $71.400 CLP).*
 
-### Anexo A-8 — Portal Web Operativo Render SSL: Tickets, Agenda Benjamín y Separación QA (`ISO 25010`)
-Capturas reales de `https://bot-triage-interchile.onrender.com/dashboard` mostrando los **4 KPIs comerciales** superiores, bandeja de tickets vivos con botones **`PDF`**, calendario de reuniones **`Online` / `Presencial`** (`#R-1 Camila Rojas`) y el panel colapsable **Auditoría Técnica ISO/IEC 25010** (`#btn-toggle-qa`).
+### Anexo A-8 — Portal Web Operativo Render SSL: Tickets Simplificados, Agenda Multi-hora (`1–4h`) y Auditoría QA (`ISO 25010`)
+Capturas reales de `https://bot-triage-interchile.onrender.com/dashboard` (`2026-12-12`, badge **`Conectado`**) mostrando los **4 KPIs comerciales** superiores, bandeja operativa simplificada (`Pendientes` / `Todos` + **`+ Nuevo Ticket`**), calendario semanal **`Agenda Benjamín`** con bloque multi-hora `#10 Edificio Apoquindo (14:00–16:00 · 2h)` y Drag & Drop, además del panel colapsable **Auditoría Técnica ISO/IEC 25010** con descarga en vivo de `ficha-triage-6.pdf` (`54,5 KB`).
 
-![Anexo A-8a: Dashboard Operativo Tickets y Cotizaciones en Render](defensa_evidencias/real_dashboard_tickets.jpg)
+![Anexo A-8a: Bandeja Operativa Pendientes y + Nuevo Ticket en Render](defensa_evidencias/real_dashboard_tickets_pendientes.png)
 
-*Anexo A-8a: Bandeja de casos reales en Render mostrando Folio #6 ($71.400 CLP), #4 ([dato por confirmar] Alta) y botones PDF.*
+*Anexo A-8a: Bandeja operativa Pendientes (2) en Render SSL con prioridad Urgente (#4), Por evaluar (#7), chip directo WhatsApp y botón + Nuevo Ticket.*
 
-![Anexo A-8b: Agenda de Reuniones con Benjamín Yáñez en Render](defensa_evidencias/real_dashboard_agenda.png)
+![Anexo A-8b: Vista Completa Todos (5) con Tarifas CLP y Sucursal Propia](defensa_evidencias/real_dashboard_tickets.jpg)
 
-*Anexo A-8b: Widget calendario Lun–Vie (9/9 bloques libres) y tabla sincronizada con reserva #R-1 ingresada desde WhatsApp.*
+*Anexo A-8b: Vista Todos (5) mostrando Folio #10 (Villa Alemana · Los Salesianos 345 · 2h), #6 ($71.400 CLP), #1 ($53.550 CLP) y botones de descarga PDF.*
 
-![Anexo A-8c: Separación Negocio vs Panel Auditoría QA ISO 25010](evidencias_png/Evidencia_AAI_99_Dashboard_Negocio_vs_QA_ISO25010.png)
+![Anexo A-8c: Agenda Semanal de Benjamín Yáñez en Render (Semana 14–18 Dic)](defensa_evidencias/real_dashboard_agenda.png)
 
-*Anexo A-8c: Panel colapsable de Auditoría Técnica ISO/IEC 25010 aislado de la gestión comercial diaria (AAI-94).*
+*Anexo A-8c: Calendario unificado Lun–Vie (39/45 bloques libres) con cita multi-hora #10 Edificio Apoquindo (rowspan 2h) y soporte Drag & Drop 409.*
 
-### Anexo A-9 — Suite Integral Jest `--coverage` (`9/9 Suites · 98/98 PASS · 90,61% Líneas`)
-Captura real de consola Windows PowerShell ejecutada al cierre (`2026-12-08`, `8.677 s`, `ExitCode: 0`) certificando el 100% de las pruebas unitarias, integración, contratos SQL, concurrencia `N=20` y cobertura por archivo.
+![Anexo A-8d: Separación Negocio vs Panel Auditoría QA ISO 25010 y Descarga PDF Viva](defensa_evidencias/real_dashboard_qa_iso.jpg)
 
-![Anexo A-9: Ejecución real Jest con cobertura 98/98 PASS](defensa_evidencias/real_jest_98_pass.png)
+*Anexo A-8d: Panel colapsable de Auditoría Técnica ISO/IEC 25010 (100% Fiabilidad Arnés, 100% Trazabilidad PDF) junto a la descarga verificada ficha-triage-6.pdf.*
 
-*Anexo A-9: Salida real de npx jest --coverage --runInBand --detectOpenHandles en consola Windows PowerShell.*
+### Anexo A-9 — Suite Integral Jest `--coverage` (`9/9 Suites · 105/105 PASS · 90,43% Líneas`)
+Captura real de consola Windows PowerShell ejecutada al cierre (`2026-12-12 14:51:25 -03:00`, `7.205 s`, `ExitCode: 0`) certificando el 100% de las pruebas unitarias, integración, contratos SQL, concurrencia `N=20`, multi-hora, Drag & Drop y cobertura por archivo.
 
-### Anexo A-10 — Etiquetas de Liberación y *Release Notes* en GitHub (`v3.2.0-defensa`)
-Evidencia directa en GitHub de los tags semánticos desde `v1.0.0-sprint1` hasta `v3.2.0-defensa` y registro `CHANGELOG.md`.
+![Anexo A-9: Ejecución real Jest con cobertura 105/105 PASS](defensa_evidencias/real_jest_105_pass.png)
+
+*Anexo A-9: Salida real de npx jest --coverage --verbose=false --runInBand --silent en consola Windows PowerShell.*
+
+### Anexo A-10 — Etiquetas de Liberación y *Release Notes* en GitHub (`v3.2.0` .. `v3.3.0-final`)
+Evidencia directa en GitHub de los tags semánticos históricos hasta la liberación final `v3.3.0-final` y registro `CHANGELOG.md`.
 
 ![Anexo A-10a: Tags formales en GitHub Releases](defensa_evidencias/real_github_tags.png)
 
-*Anexo A-10a: Historial de tags de liberación en repositorio público GitHub.*
+*Anexo A-10a: Historial de tags de liberación en repositorio público GitHub (base v1.0.0 .. v3.2.0 previo a v3.3.0-final).*
 
 ![Anexo A-10b: CHANGELOG.md publicado en GitHub](defensa_evidencias/real_github_changelog.png)
 
-*Anexo A-10b: Registro consolidado de cambios (CHANGELOG.md) para la versión final v3.2.0-defensa.*
+*Anexo A-10b: Registro de cambios (CHANGELOG.md) en repositorio GitHub.*

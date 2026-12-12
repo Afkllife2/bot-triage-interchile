@@ -50,7 +50,7 @@
 
 ### Lámina 5 · 04 · Modelo de Datos del MPV (`3:05 – 4:00`)
 > *"Aquí está la primera gran decisión de ingeniería (**ADR-02**): elegimos **PostgreSQL en Supabase** por integridad transaccional.*
-> *Al cierre operamos con **5 tablas reales**: `clientes` (1:N), `casos_triage` (con campos de cotización, `fecha_visita` y `created_at` inmutable), `reuniones` (con índice único parcial para bloqueo `409`), más **`conversaciones_bot` y `webhook_mensajes_procesados` con Row-Level Security activo**, lo que nos permitió cerrar la deuda técnica de memoria en RAM y deduplicar reintentos `wamid` de Meta."*
+> *Al cierre operamos con **5 tablas reales**: `clientes` (1:N), `casos_triage` (con cotización, `fecha_visita`, `created_at` inmutable y dirección/contacto propio por folio), `reuniones` (sincronizada con tickets vía `caso_id`, `duracion_bloques 1–5h` e índice único parcial `409`), más **`conversaciones_bot` y `webhook_mensajes_procesados` con Row-Level Security activo**, lo que cerró la deuda técnica de memoria en RAM y deduplicó reintentos `wamid` de Meta."*
 
 ### Lámina 6 · 04 · Alcance del MPV Evaluado (`4:00 – 4:45`)
 > *"Con criterio MoSCoW acotamos qué se evaluó completo: triage 24/7, arnés Kronos, tarifario de **34 ítems + Opción A**, generador nativo **%PDF-1.4**, Dashboard de tickets y Agenda de Benjamín.*
@@ -76,10 +76,10 @@
 > *"En el análisis final, los 3 bloques core —Triage + Arnés (`97,6%` cob.), Cotizador 34 ítems + PDF nativo (`< 5 ms`), y Dashboard + Agenda anti-topones— están **completos y operando**. Solo la conexión remota al servidor Kronos y OCR de fotos quedan desacoplados sin restar valor al MPV."*
 
 ### Lámina 12 · 09 · Pruebas y Criterios de Aceptación (`7:45 – 8:20`)
-> *"Separamos **Verificación** unitaria de **Validación** E2E e ISO 25010. Como muestra la captura real de Windows PowerShell ejecutada hoy (`2026-12-08`): **9 de 9 suites y 98 de 98 pruebas PASS** en `8,68 s` (`8.677 s`), con **`90,61%` de cobertura de líneas** (`100%` en `agenda.js` y `metricsStore.js`, `98,01%` en `pdfGenerator.js`), `p95 = 169 ms` bajo carga HTTP (`N=50`) y `0` vulnerabilidades críticas/altas en `npm audit`."*
+> *"Separamos **Verificación** unitaria de **Validación** E2E e ISO 25010. Como muestra la captura real de Windows PowerShell (`2026-12-12`): **9 de 9 suites y 105 de 105 pruebas PASS** en `7,21 s` (`7.205 s`), con **`90,43%` de cobertura de líneas** (`100%` en `metricsStore.js`, `98,01%` en `pdfGenerator.js`, `97,59%` en `arneses.js` y `95,81%` en `agenda.js`), `p95 = 169 ms` bajo carga HTTP (`N=50`) y `0` vulnerabilidades críticas/altas en `npm audit`."*
 
 ### Lámina 13 · 10 · Evidencia de Release Notes (`8:20 – 8:50`)
-> *"Trazabilidad formal de entregas desde `v1.0.0-sprint1` hasta `v3.1.0-sprint3-cierre` y los ajustes finales de negocio (`3.2.0 / 6bfccbc`), operando estable 24/7 en Render HTTPS + Supabase."*
+> *"Trazabilidad formal de entregas desde `v1.0.0-sprint1`, `v3.1.0-sprint3-cierre`, `v3.2.0-defensa` hasta el cierre final **`v3.3.0-final` (`12 dic`)**, operando estable 24/7 en Render HTTPS + Supabase."*
 
 ---
 
@@ -107,16 +107,17 @@
    ```
    - **Señalar en voz alta:** Gemini entiende la urgencia, pero el arnés sanitiza la marca inexistente a **`[dato por confirmar]`** y **prohíbe emitir un monto cerrado inventado**.
 
-### Flujo 2 · Dashboard Operativo, Ficha `%PDF-1.4` y Auditoría QA (`~1:30 min`)
+### Flujo 2 · Bandeja Simplificada, `+ Nuevo Ticket`, Ficha `%PDF-1.4` y Auditoría QA (`~1:30 min`)
 1. Presionar **`Actualizar`** en el Dashboard:
-   - Mostrar los **4 KPIs comerciales** arriba (sube **`Urgencias / Prioridad Alta`** y **`Evaluación Humana`**).
-   - Mostrar la fila de *Camila Rojas* marcada con **`Alta`** y **`[dato por confirmar]`**.
-2. Hacer clic en **`PDF`** sobre la fila de *Carlos González* y sobre la de *Camila Rojas*:
+   - Mostrar los **4 KPIs comerciales** arriba (sube **`Urgencias`** y **`Por evaluar`**).
+   - Destacar los **4 filtros operativos** (`Pendientes`, `Agendados`, `Resueltos`, `Todos`) y la fila de *Camila Rojas* con **`Urgente`**, **`[dato por confirmar]`** y chip directo de WhatsApp.
+   - Mencionar (o abrir brevemente) **`+ Nuevo Ticket`** para llamadas telefónicas manuales con sucursal independiente por folio.
+2. Hacer clic en **`PDF`** sobre la fila de *Carlos González (`#6`)* y sobre la de *Camila Rojas*:
    - Enseñar el contraste en vivo: el primero imprime el desglose **`$71.400 CLP`**, mientras que el segundo imprime ***"Ficha Técnica de Levantamiento — Sin monto cerrado inventado"***.
 3. Mostrar brevemente **`Auditoría QA (ISO 25010)`** (clic en el toggle superior):
    - Justificar que los indicadores de ingeniería (**Eficiencia Latencia `< 4s`**, **Fiabilidad Arnés**, **Trazabilidad PDFs**) están separados para no ensuciar la gestión diaria de Benjamín.
 
-### Flujo 3 · Agenda de Benjamín: Regla Horaria, Online vs. Presencial y Bloqueo `409` (`~1:30 min`)
+### Flujo 3 · Agenda Única de Benjamín: Multi-hora `1–4h`, Drag & Drop y Bloqueo `409` (`~1:30 min`)
 1. Volver a WhatsApp:
    ```text
    /reset
@@ -129,14 +130,13 @@
    ```text
    Ah disculpa, entonces déjala el miércoles 16 de diciembre a las 11:00 hrs modalidad Online.
    ```
-   *(Si las `11:00` estuvieran ocupadas en tu revisión previa, di `15:00` o `16:00`).*
-3. Pasar a la pestaña **`Agenda Benjamín`** en el Dashboard:
-   - Seleccionar **`2026-12-16`**: mostrar la cita ingresada desde **`WhatsApp`** con estado **`ingresada`** y el bloque ya marcado **`Ocup.`** en rojo.
-   - Mostrar el selector **`Online`** vs **`Presencial`** (cómo al elegir *Presencial* exige dirección o botón rápido **`Usar Oficina InterChile`**).
-   - Presionar **`Confirmar`** en la reunión para demostrar la transición **`ingresada -> confirmada`**.
+   *(Toda la semana `miércoles 16` está limpia en `Agenda Benjamín`; si ocupas otra hora, elegir `15:00` o `16:00`).*
+3. Pasar a la pestaña **`Agenda Benjamín`** en el Dashboard (`SEMANA 14 DIC – 18 DIC`):
+   - Mostrar la reserva ingresada desde **`WhatsApp`** el **`Mié 16 Dic 11:00`** y el bloque multi-hora **`#10 Edificio Apoquindo (14:00–16:00 · 2h)`** sincronizado desde Tickets.
+   - Demostrar **reprogramación rápida Drag & Drop** arrastrando una cita libre (o haciendo clic para ver **`Online`** vs **`Presencial`** + **`Confirmar cita`**).
 
 ---
 
 ## 4. Lámina 15 · Conclusiones y Cierre (`13:30 – 14:45`)
-> *"Para cerrar en términos de **calidad de ingeniería (ISO/IEC 25010)** demostrada con métricas reales: en **Eficiencia**, bajamos la primera respuesta de 4–12 horas a `~2,67 s` (`p95 = 169 ms` API y `> 99%` éxito bajo carga); en **Fiabilidad**, eliminamos al `100%` precios y marcas inventadas con arnés determinista + Opción A y logramos `0` topones de agenda (`HTTP 409`); en **Mantenibilidad**, alcanzamos `98/98` pruebas PASS con `90,61%` de cobertura de líneas; y en **Seguridad**, operamos con firma `HMAC-SHA256`, `RLS` en PostgreSQL y `0` vulnerabilidades críticas/altas.*
+> *"Para cerrar en términos de **calidad de ingeniería (ISO/IEC 25010)** demostrada con métricas reales: en **Eficiencia**, bajamos la primera respuesta de 4–12 horas a `~2,67 s` (`p95 = 169 ms` API y `> 99%` éxito bajo carga); en **Fiabilidad**, eliminamos al `100%` precios y marcas inventadas con arnés determinista + Opción A y logramos `0` topones de agenda (`HTTP 409`); en **Mantenibilidad**, alcanzamos `105/105` pruebas PASS con `90,43%` de cobertura de líneas; y en **Seguridad**, operamos con firma `HMAC-SHA256`, `RLS` en PostgreSQL y `0` vulnerabilidades críticas/altas.*
 > *Esto prueba que combinar IA generativa controlada con reglas deterministas fuera del prompt resuelve hoy un dolor operativo real en una pyme chilena. Muchas gracias, quedo atento a las preguntas de la comisión."*

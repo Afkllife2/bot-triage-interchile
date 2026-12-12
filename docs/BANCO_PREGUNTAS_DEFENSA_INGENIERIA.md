@@ -17,8 +17,8 @@
 ### 2. ¿Por qué PostgreSQL (Supabase) y no MongoDB/JSON para este prototipo? (`ADR-02`)
 - **Decisión:** Modelo relacional PostgreSQL (`pg` Pool SSL) con 5 tablas operativas en `supabase/migrations/` + `src/db.js`.
 - **Por qué:** Teníamos dos requisitos críticos imposibles de garantizar con JSON en disco o sin control transaccional fuerte:
-  1. **Cero topones simultáneos en agenda (`public.reuniones`):** combinamos validación previa (`src/agenda.js`), bloqueo pesimista a nivel de fila **`SELECT ... FOR UPDATE`** dentro de transacción `BEGIN/COMMIT` e **índice único parcial `uq_reuniones_slot_activo`** (`WHERE estado <> 'cancelada'`), capturando `SQLSTATE 23505` para responder `HTTP 409 HORARIO_OCUPADO` con las 3 horas cercanas disponibles.
-  2. **Concurrencia en tickets (`public.casos_triage`):** `PATCH /api/tickets/:id` usa concurrencia optimista con `expected_updated_at` (`HTTP 409 Conflict`) y paginación por cursor `updated_at+id` con microsegundos (`KRON2-152`).
+  1. **Cero topones simultáneos en agenda (`public.reuniones`):** combinamos validación previa (`src/agenda.js`), bloqueo pesimista a nivel de fila **`SELECT ... FOR UPDATE`** dentro de transacción `BEGIN/COMMIT` e **índice único parcial `uq_reuniones_slot_activo`** (`WHERE estado <> 'cancelada'`), capturando `SQLSTATE 23505` para responder `HTTP 409 HORARIO_OCUPADO` con las 3 horas cercanas disponibles. Al unificar visitas técnicas con la Agenda de Benjamín (`caso_id` + `duracion_bloques` `1..5` + reprogramación Drag & Drop), verificamos traslape de intervalos completos sin cruzar almuerzo (`13:00–14:00`) ni fin de jornada.
+  2. **Concurrencia en tickets (`public.casos_triage`):** `PATCH /api/tickets/:id` usa concurrencia optimista con `expected_updated_at` (`HTTP 409 Conflict`), paginación por cursor `updated_at+id` con microsegundos (`KRON2-152`), ingreso manual (`POST /api/tickets`) y dirección/contacto propios por ticket (`cliente_nombre`, `sucursal_comuna`, `sucursal_direccion`) para clientes multi-sucursal.
 - **Evolución real post-Sprint 3:** Cerramos la deuda `DT-02` migrando historial de chat y deduplicación a **`public.conversaciones_bot`** y **`public.webhook_mensajes_procesados`** con **Row-Level Security (`RLS`)** habilitado.
 
 ---
@@ -52,7 +52,7 @@
 
 ### 7. ¿Cómo validaron rendimiento y calidad? ¿Tienen limitaciones honestas en esas mediciones?
 - **Separación Verificación vs. Validación:**
-  - *Verificación (código):* `9/9` suites y **`98/98 PASS`** en Jest (`8,68 s` en consola real Windows), **`90,61%` de líneas cubiertas** (`100%` en `agenda.js` y `metricsStore.js`).
+  - *Verificación (código):* `9/9` suites y **`105/105 PASS`** en Jest (`7,21 s` en consola real Windows), **`90,43%` de líneas cubiertas** (`100%` en `metricsStore.js`, `98,01%` en `pdfGenerator.js`, `97,59%` en `arneses.js` y `95,81%` en `agenda.js`).
   - *Validación & Carga (`ISO/IEC 25010`):* Carga HTTP local con `N=50` usuarios (`500` requests -> `500/500 OK`, `p95 = 169,06 ms`, PDF `p95 = 122,67 ms`) y concurrencia WhatsApp `N=20` usuarios simultáneos sin mezcla de sesiones. En producción real WhatsApp+Gemini medimos **`~2,67 s` promedio** (`SLA < 4,0 s`).
 - **Transparencia ante la comisión (qué es simulado vs. real):** En las pruebas automatizadas Jest/carga HTTP, las llamadas externas a Gemini y Meta se simulan con mocks deterministas para medir estabilidad del backend sin quemar cuotas; el flujo E2E completo contra APIs reales se valida directamente en Render + WhatsApp `+56 9 7235 2751`.
 
@@ -68,4 +68,5 @@
 ### 9. ¿Cuál fue el defecto o cambio de último minuto más importante que corrigieron?
 1. **Enum vacío `''` en Gemini (`c7167be`):** El esquema Zod enviaba cadena vacía en `reunion_modalidad` causando `400` en la API de Gemini; se corrigió usando valores enumerados válidos / opcionales.
 2. **Reset sin cierre de caso (`92eb4ff`):** Al reiniciar con `/reset` quedaban tickets abiertos con cotizaciones viejas; se agregó `cerrarCasosEnProcesoPorTelefono()` en transacción.
-3. **Pruebas sensibles al paso del calendario (`test/db-contrato.test.js`):** Detectamos hoy en pre-defensa que fechas fijas (`2026-12-01`) fallaban al quedar en el pasado (`FECHA_PASADA 400`); se refactorizaron a días hábiles dinámicos futuros (`siguienteDiaHabil`) recuperando **`98/98 PASS`**.
+3. **Pruebas sensibles al paso del calendario (`test/db-contrato.test.js`):** Detectamos en pre-defensa que fechas fijas (`2026-12-01`) fallaban al quedar en el pasado (`FECHA_PASADA 400`); se refactorizaron a días hábiles dinámicos futuros (`siguienteDiaHabil`).
+4. **Refinamiento UX & Sucursal por Ticket (`8dcb4d3`):** Simplificamos la bandeja de tickets a 4 filtros (`Pendientes`, `Agendados`, `Resueltos`, `Todos`) con `+ Nuevo Ticket`, unificamos visitas en el calendario semanal con bloques multi-hora (`1h–5h`) + Drag & Drop atómico, y separamos `cliente_nombre / sucursal_comuna / sucursal_direccion` por folio en `casos_triage` para evitar heredar sucursales previas en clientes con múltiples edificios, recuperando **`105/105 PASS`**.
