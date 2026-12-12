@@ -100,7 +100,15 @@ const FichaTriage = z.object({
     .string()
     .optional()
     .default('')
-    .describe("Hora solicitada para la reunión con Benjamín en formato 24h HH:mm (ej. '10:00', '15:30'). Si no indica hora, dejar vacío."),
+    .describe("Hora inicial solicitada para la reunión con Benjamín en formato 24h HH:mm (ej. '10:00', '15:30'). Si no indica hora o expresó ambigüedad entre dos opciones sin definir si quiere 1h o 2h, dejar vacío o la primera hora mientras aclara."),
+  reunion_duracion_bloques: z
+    .number()
+    .int()
+    .min(1)
+    .max(5)
+    .optional()
+    .default(1)
+    .describe("Cantidad de bloques continuos de 1 hora solicitados (1 por defecto; usar 2..5 SOLO si el cliente pide explícitamente un rango o múltiples horas seguidas, ej. 'de 11 a 13' -> hora '11:00' y duracion 2, '2 horas desde las 14:00' -> duracion 2)."),
   reunion_modalidad: z
     .enum(['Presencial', 'Online', 'No especificada'])
     .optional()
@@ -150,9 +158,11 @@ REGLAS IMPORTANTES:
   * DIFERENCIACIÓN SIMPLE ONLINE VS PRESENCIAL:
     1) Online (Videollamada): Solo requiere día hábil + hora (NO pidas dirección física).
     2) Presencial (Terreno / Oficina): Requiere saber dónde reunirse. Si el cliente pide Presencial sin dar dirección/comuna ni decir oficina, mantén solicita_reunion: false por un turno y pregúntale brevemente: "¿La reunión presencial sería en nuestra oficina o en tu dirección en terreno (me indicas cuál)?".
+  * DURACIÓN MULTI-HORA (1h–5h): por defecto reunion_duracion_bloques es 1. Si el cliente pide explícitamente un rango continuo (ej. "de 11 a 13", "necesito 2 horas a las 14", "reserva los bloques de las 11 y 12"), fija reunion_hora en la hora inicial ("11:00") y reunion_duracion_bloques en la cantidad exacta (2).
+  * DESAMBIGUACIÓN ANTE DOS HORAS ("a las 11 y 12 estaría bien", "11 o 12"): si ofreciste horarios disponibles y el cliente responde mencionando dos horas sin aclarar si le acomoda CUALQUIERA de las dos (1 hora) o si quiere bloquear AMBAS horas continuas (2 horas, ej. 11:00–13:00), NO adivines ni agendes en silencio solo 1 hora: mantén solicita_reunion: false por este turno y pregúntale brevemente: "¿Prefieres agendar 1 hora (a las 11:00 o a las 12:00) o necesitas reservar las 2 horas seguidas (11:00 a 13:00)?".
   * Si pide reunión con Benjamín sin aclarar modalidad ni horario, pregúntale en un mensaje breve si prefiere Online (videollamada) o Presencial (con dirección/oficina) y qué día/bloque le acomoda.
-  * Si ya definió modalidad (con dirección/oficina si es Presencial), fecha y hora, marca solicita_reunion: true y mantén requiere_derivacion: false.
-  * Extrae siempre reunion_fecha en formato YYYY-MM-DD, reunion_hora en formato 24h HH:mm (ej. "10:00" o "04:00" si pidió madrugada), reunion_modalidad ("Presencial" u "Online") y reunion_detalle (dirección en terreno / "Oficina InterChile" para Presencial, o plataforma/enlace si lo indica para Online).
+  * Si ya definió modalidad (con dirección/oficina si es Presencial), fecha, hora inequívoca y duración, marca solicita_reunion: true y mantén requiere_derivacion: false.
+  * Extrae siempre reunion_fecha en formato YYYY-MM-DD, reunion_hora en formato 24h HH:mm (ej. "10:00" o "04:00" si pidió madrugada), reunion_duracion_bloques (1..5), reunion_modalidad ("Presencial" u "Online") y reunion_detalle (dirección en terreno / "Oficina InterChile" para Presencial, o plataforma/enlace si lo indica para Online).
   * Si el cliente pide un horario fuera de regla (fin de semana, madrugada, noche, 13:00 o pasado), igual extrae reunion_fecha y reunion_hora tal cual los pidió para que el validador determinista de agenda devuelva los bloques reales sugeridos, y en respuesta_cliente NUNCA afirmes que esa hora inválida quedó confirmada.
 - ESTILO CONVERSACIONAL NATURAL (SIN MENÚS RÍGIDOS DE CALL-CENTER):
   * Responde con lenguaje natural, directo y empático, permitiendo siempre que el cliente exprese todo libremente en texto abierto sin sentirse en un menú telefónico ("presiona 1, presiona 2").
@@ -298,6 +308,7 @@ async function extraerFichaTriage(mensajeCliente, telefono = 'test') {
       cantidad_equipos: 1, sintoma_observacion: 'Reinicio de sesión',
       prioridad: 'Normal', disponibilidad_cliente: '', tiene_fotos: false,
       requiere_derivacion: false,
+      reunion_duracion_bloques: 1,
       opciones_botones: [],
       respuesta_cliente: '🔄 Sesión reiniciada. ¡Hola! Bienvenido a InterChile Clima SpA. Cuéntame libremente qué equipo o servicio necesitas hoy (mantención, falla técnica, instalación, cotización o agendar reunión con Benjamín).',
     };
@@ -315,7 +326,7 @@ async function extraerFichaTriage(mensajeCliente, telefono = 'test') {
       equipo_tipo: '', equipo_capacidad: '', equipo_marca: '', subtipo_mantencion: 'No especificado',
       cantidad_equipos: 1, sintoma_observacion: 'Mensaje post-derivación',
       prioridad: 'Normal', disponibilidad_cliente: '', tiene_fotos: false,
-      requiere_derivacion: false, opciones_botones: [],
+      requiere_derivacion: false, reunion_duracion_bloques: 1, opciones_botones: [],
       respuesta_cliente: MENSAJE_ESTATICO_DERIVADO,
     };
   }
@@ -371,7 +382,7 @@ async function extraerFichaTriage(mensajeCliente, telefono = 'test') {
       equipo_tipo: '', equipo_capacidad: '', equipo_marca: '', subtipo_mantencion: 'No especificado',
       cantidad_equipos: 1, sintoma_observacion: esTimeout ? 'Timeout de procesamiento' : 'Error de procesamiento',
       prioridad: 'Normal', disponibilidad_cliente: '', tiene_fotos: false,
-      requiere_derivacion: false, opciones_botones: [],
+      requiere_derivacion: false, reunion_duracion_bloques: 1, opciones_botones: [],
       // HU-16 CA-1: Mensaje empático, no técnico
       respuesta_cliente: esTimeout
         ? 'Estamos experimentando alta demanda en este momento. Por favor, reintenta en unos minutos. ¡Te pedimos disculpas! 🙏'

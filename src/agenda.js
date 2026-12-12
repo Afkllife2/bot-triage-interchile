@@ -464,7 +464,7 @@ function sugerirHorariosCercanos(horaSolicitada, horasOcupadas = [], max = 3, du
 /**
  * Redacta la confirmación o el aviso de horario ocupado para WhatsApp (CA-1 / CA-3).
  */
-function construirMensajeReunionWhatsApp(respuestaBase, resultadoReserva, { fecha, hora, modalidad } = {}) {
+function construirMensajeReunionWhatsApp(respuestaBase, resultadoReserva, { fecha, hora, modalidad, duracion_bloques = 1 } = {}) {
   if (!resultadoReserva) return respuestaBase;
 
   if (resultadoReserva.ok && resultadoReserva.data) {
@@ -497,14 +497,19 @@ function construirMensajeReunionWhatsApp(respuestaBase, resultadoReserva, { fech
     return base ? `${base}\n\n${bloqueConfirmacion}` : bloqueConfirmacion;
   }
 
+  const durReq = normalizarDuracionBloques(duracion_bloques, { defecto: 1 }) || 1;
+  const rangoSolicitado = durReq > 1 && hora
+    ? `de ${formatearRangoHorarioReunion(hora, durReq)} hrs (${durReq}h)`
+    : `a las ${hora || 'la hora indicada'} hrs`;
+
   if (resultadoReserva.status === 409) {
     const sugerencias = Array.isArray(resultadoReserva.sugerencias) ? resultadoReserva.sugerencias : [];
     const opcionesTxt = sugerencias.length > 0
-      ? `Horarios disponibles más cercanos para el ${fecha}: ${sugerencias.map((h) => `${h} hrs`).join(', ')}.`
+      ? `Horarios disponibles más cercanos para el ${fecha}: ${sugerencias.map((h) => durReq > 1 ? `${formatearRangoHorarioReunion(h, durReq)} hrs` : `${h} hrs`).join(', ')}.`
       : `No quedan bloques libres para el ${fecha}; por favor indícame otro día hábil.`;
 
     return (
-      `⚠️ El horario ${fecha} a las ${hora} hrs (${modalidad || 'Online'}) con Benjamín Yáñez ya se encuentra ocupado.\n` +
+      `⚠️ El horario ${fecha} ${rangoSolicitado} (${modalidad || 'Online'}) con Benjamín Yáñez ya se encuentra ocupado.\n` +
       `${opcionesTxt}\n` +
       `Indícame cuál prefieres para registrar tu solicitud.`
     );
@@ -515,11 +520,11 @@ function construirMensajeReunionWhatsApp(respuestaBase, resultadoReserva, { fech
     const sugerencias = Array.isArray(resultadoReserva.sugerencias) ? resultadoReserva.sugerencias : [];
     const diaSug = resultadoReserva.proximo_dia_habil || fecha || 'un día hábil';
     const sugTxt = sugerencias.length > 0
-      ? `\nBloques disponibles sugeridos (${diaSug}): ${sugerencias.map((h) => `${h} hrs`).join(', ')}.`
+      ? `\nBloques disponibles sugeridos (${diaSug}): ${sugerencias.map((h) => durReq > 1 ? `${formatearRangoHorarioReunion(h, durReq)} hrs` : `${h} hrs`).join(', ')}.`
       : '';
 
     return (
-      `⚠️ No fue posible agendar la reunión para ${fecha || 'la fecha indicada'} a las ${hora || 'la hora indicada'}.\n` +
+      `⚠️ No fue posible agendar la reunión para ${fecha || 'la fecha indicada'} ${hora ? rangoSolicitado : 'en la hora indicada'}.\n` +
       `${detalle}${sugTxt}\n` +
       `Indícame qué día hábil (lunes a viernes) y bloque horario prefieres para dejar ingresada tu reunión.`
     );

@@ -648,4 +648,67 @@ describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones +
     expect(res.text).toContain('Confirmar');
     expect(res.text).not.toContain(process.env.TRIAGE_API_TOKEN);
   });
+
+  test('CA-5 Integración WhatsApp multi-hora: pasa caso_id y duracion_bloques (2h) desde ficha IA a crearReservaReunion', async () => {
+    db.guardarCasoTriage.mockResolvedValueOnce(11);
+    extraerFichaTriage.mockResolvedValue({
+      tipo_solicitud: 'Instalación',
+      cliente_nombre: 'Rodrigo Castañeda',
+      sucursal_comuna: 'Villa Alemana',
+      sucursal_direccion: 'Los Salesianos 345, Peñablanca',
+      equipo_tipo: 'Extractor',
+      equipo_marca: '',
+      sintoma_observacion: 'Instalación de sistema de ventilación en domicilio',
+      prioridad: 'Normal',
+      disponibilidad_cliente: 'Lunes 11:00 a 13:00',
+      tiene_fotos: false,
+      requiere_derivacion: false,
+      solicita_reunion: true,
+      reunion_fecha: '2026-12-14',
+      reunion_hora: '11:00',
+      reunion_duracion_bloques: 2,
+      reunion_modalidad: 'Presencial',
+      reunion_detalle: 'Los Salesianos 345, Peñablanca, Villa Alemana',
+      opciones_botones: [],
+      respuesta_cliente: 'Perfecto Rodrigo, agendado de 11:00 a 13:00.',
+    });
+
+    db.crearReservaReunion.mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      data: {
+        id: 8,
+        caso_id: 11,
+        cliente_nombre: 'Rodrigo Castañeda',
+        telefono: TEL,
+        fecha_reunion: '2026-12-14',
+        hora_reunion: '11:00',
+        duracion_bloques: 2,
+        modalidad: 'Presencial',
+        detalle_modalidad: 'Los Salesianos 345, Peñablanca, Villa Alemana',
+        estado: 'ingresada',
+      },
+    });
+
+    const payload = crearPayloadWhatsApp('Reserva de 11 a 13 hrs presencial en mi domicilio');
+    const { raw, sig } = firmarWebhook(payload);
+
+    const res = await request(app)
+      .post('/webhooks/meta')
+      .set('X-Hub-Signature-256', sig)
+      .set('Content-Type', 'application/json')
+      .send(raw);
+
+    expect(res.status).toBe(200);
+    expect(db.crearReservaReunion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        caso_id: 11,
+        hora_reunion: '11:00',
+        duracion_bloques: 2,
+        origen: 'whatsapp',
+      })
+    );
+    expect(enviarMensajeWhatsApp).toHaveBeenCalledTimes(1);
+    expect(enviarMensajeWhatsApp.mock.calls[0][1]).toContain('11:00–13:00 hrs (2h)');
+  });
 });
