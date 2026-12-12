@@ -38,6 +38,7 @@ jest.mock('../src/db', () => {
   return {
     ...actual,
     guardarCasoTriage: jest.fn().mockResolvedValue(101),
+    crearTicketManual: jest.fn(),
     getTicketsDashboard: jest.fn(),
     getTicketsPaginados: jest.fn(),
     getTicketById: jest.fn(),
@@ -594,7 +595,7 @@ describe('[INT-HU-19] (AAI-90) & KRON2-152 — Seguridad Bearer, Paginación Cur
     const health = await request(app).get('/healthz');
     expect(health.status).toBe(200);
 
-    // 4. Dashboard HTML contiene controles HU-19 y logo corporativo sin exponer secreto
+    // 4. Dashboard HTML contiene controles HU-19, ingreso manual + Nuevo Ticket y logo corporativo sin exponer secreto
     const dashRes = await request(app).get('/dashboard');
     expect(dashRes.status).toBe(200);
     expect(dashRes.text).toContain('/assets/logo-interchile.png');
@@ -602,10 +603,60 @@ describe('[INT-HU-19] (AAI-90) & KRON2-152 — Seguridad Bearer, Paginación Cur
     expect(dashRes.text).toContain('id="visita-slots"');
     expect(dashRes.text).toContain('id="flt-activos"');
     expect(dashRes.text).toContain('id="modal-detalle-ticket"');
+    expect(dashRes.text).toContain('id="modal-nuevo-ticket"');
+    expect(dashRes.text).toContain('id="btn-nuevo-ticket"');
+    expect(dashRes.text).toContain('crearTicketManualDashboard');
     expect(dashRes.text).toContain('cambiarEstadoTicketRapido');
     expect(dashRes.text).toContain('irAgendaDesdeTicket');
     expect(dashRes.text).toContain('descargarPdfTicket');
     expect(dashRes.text).not.toContain('triage_bearer_token_exclusivo_sprint3');
+
+    // 5. POST /api/tickets autenticado crea ticket manual (401 / 400 / 201 / 500)
+    const noAuthPost = await request(app).post('/api/tickets').send({ cliente_nombre: 'X' });
+    expect(noAuthPost.status).toBe(401);
+
+    db.crearTicketManual.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      error: 'invalid_telefono',
+      message: 'Teléfono inválido',
+    });
+    const badPost = await request(app).post('/api/tickets').set('Authorization', AUTH).send({ cliente_nombre: 'Hotel' });
+    expect(badPost.status).toBe(400);
+
+    db.crearTicketManual.mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      data: db.normalizarTicketRow({
+        id: 88,
+        created_at: '2026-12-12T16:30:00.000Z',
+        updated_at: '2026-12-12T16:30:00.000Z',
+        nombre_completo: 'Edificio Norte',
+        telefono: '56964361272',
+        motivo_principal: 'Mantención',
+        equipo_tipo: 'Split muro',
+        equipo_marca: 'Daikin',
+        cotizacion_total: 71400,
+        estado: 'en_proceso',
+      }),
+    });
+    const okPost = await request(app)
+      .post('/api/tickets')
+      .set('Authorization', AUTH)
+      .send({
+        cliente_nombre: 'Edificio Norte',
+        telefono: '9 6436 1272',
+        tipo_solicitud: 'Mantención',
+        equipo_tipo: 'Split muro',
+        equipo_marca: 'Daikin',
+      });
+    expect(okPost.status).toBe(201);
+    expect(okPost.body.data.id).toBe(88);
+    expect(okPost.body.data.cotizacion_total).toBe(71400);
+
+    db.crearTicketManual.mockRejectedValueOnce(new Error('DB fail'));
+    const errPost = await request(app).post('/api/tickets').set('Authorization', AUTH).send({ cliente_nombre: 'X', telefono: '56912345678' });
+    expect(errPost.status).toBe(500);
   });
 });
 

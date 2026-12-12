@@ -226,6 +226,67 @@ function decodeCursor(cursorStr) {
   return { updatedAt: tsPart, id: idPart };
 }
 
+function limpiarTextoCampo(val) {
+  if (typeof val !== 'string') return '';
+  return val.replace(/[\x00-\x1F\x7F\uFFFD]/g, '').trim();
+}
+
+async function resolverOCrearClienteTx(client, { telefono, nombre, comuna, direccion, esProyecto = false }) {
+  const resCliente = await client.query(
+    'SELECT id FROM clientes WHERE telefono = $1 LIMIT 1',
+    [telefono]
+  );
+  if (resCliente.rows.length > 0) {
+    const clientId = resCliente.rows[0].id;
+    if (nombre) {
+      await client.query(
+        `UPDATE clientes SET nombre_completo = $1
+         WHERE id = $2 AND (
+           nombre_completo IS NULL
+           OR nombre_completo = ''
+           OR nombre_completo ~ '[\\x00-\\x1F]'
+           OR strpos(nombre_completo, chr(65533)) > 0
+         )`,
+        [nombre, clientId]
+      );
+    }
+    if (comuna) {
+      await client.query(
+        `UPDATE clientes SET comuna = $1
+         WHERE id = $2 AND (comuna IS NULL OR comuna = '')`,
+        [comuna, clientId]
+      );
+    }
+    if (direccion) {
+      await client.query(
+        `UPDATE clientes SET direccion = $1
+         WHERE id = $2 AND (direccion IS NULL OR direccion = '')`,
+        [direccion, clientId]
+      );
+    }
+    if (esProyecto && nombre) {
+      await client.query(
+        `UPDATE clientes SET empresa = $1
+         WHERE id = $2 AND (empresa IS NULL OR empresa = '')`,
+        [nombre, clientId]
+      );
+    }
+    return clientId;
+  }
+
+  const insertCliente = await client.query(
+    'INSERT INTO clientes (telefono, nombre_completo, empresa, comuna, direccion) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+    [
+      telefono,
+      nombre || null,
+      esProyecto ? (nombre || null) : null,
+      comuna || null,
+      direccion || null,
+    ]
+  );
+  return insertCliente.rows[0].id;
+}
+
 /**
  * Guarda o actualiza una ficha de Triage generada por la IA en Supabase.
  * Si el cliente ya tiene un caso 'en_proceso' reciente (últimos 60 min), lo actualiza
@@ -239,60 +300,13 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
     await client.query('BEGIN');
 
     // 1. Verificar si el cliente existe, si no, insertarlo
-    let clientId;
-    const resCliente = await client.query(
-      'SELECT id FROM clientes WHERE telefono = $1 LIMIT 1',
-      [telefonoCliente]
-    );
-
-    if (resCliente.rows.length > 0) {
-      clientId = resCliente.rows[0].id;
-      if (ficha.cliente_nombre) {
-        await client.query(
-          `UPDATE clientes SET nombre_completo = $1
-           WHERE id = $2 AND (
-             nombre_completo IS NULL
-             OR nombre_completo = ''
-             OR nombre_completo ~ '[\\x00-\\x1F]'
-             OR strpos(nombre_completo, chr(65533)) > 0
-           )`,
-          [ficha.cliente_nombre, clientId]
-        );
-      }
-      if (ficha.sucursal_comuna) {
-        await client.query(
-          `UPDATE clientes SET comuna = $1
-           WHERE id = $2 AND (comuna IS NULL OR comuna = '')`,
-          [ficha.sucursal_comuna, clientId]
-        );
-      }
-      if (ficha.sucursal_direccion) {
-        await client.query(
-          `UPDATE clientes SET direccion = $1
-           WHERE id = $2 AND (direccion IS NULL OR direccion = '')`,
-          [ficha.sucursal_direccion, clientId]
-        );
-      }
-      if (ficha.tipo_solicitud === 'Proyecto Comercial' && ficha.cliente_nombre) {
-        await client.query(
-          `UPDATE clientes SET empresa = $1
-           WHERE id = $2 AND (empresa IS NULL OR empresa = '')`,
-          [ficha.cliente_nombre, clientId]
-        );
-      }
-    } else {
-      const insertCliente = await client.query(
-        'INSERT INTO clientes (telefono, nombre_completo, empresa, comuna, direccion) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-        [
-          telefonoCliente,
-          ficha.cliente_nombre || null,
-          ficha.tipo_solicitud === 'Proyecto Comercial' ? ficha.cliente_nombre : null,
-          ficha.sucursal_comuna || null,
-          ficha.sucursal_direccion || null,
-        ]
-      );
-      clientId = insertCliente.rows[0].id;
-    }
+    const clientId = await resolverOCrearClienteTx(client, {
+      telefono: telefonoCliente,
+      nombre: ficha.cliente_nombre,
+      comuna: ficha.sucursal_comuna,
+      direccion: ficha.sucursal_direccion,
+      esProyecto: ficha.tipo_solicitud === 'Proyecto Comercial',
+    });
 
     const estadoCaso = ficha.requiere_derivacion ? 'derivado' : 'en_proceso';
     const cantidadEquipos = normalizarCantidadEquipos(ficha.cantidad_equipos);
@@ -432,6 +446,143 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     logError('db.guardarCasoTriage', error);
     return null;
+  } finally {
+    if (client) client.release();
+  }
+}
+
+const MOTIVOS_TICKET_VALIDOS = new Set([
+  'Mantención',
+  'Falla Técnica',
+  'Instalación',
+  'Proyecto Comercial',
+  'Cotización',
+  'Otra Consulta',
+]);
+
+/**
+ * Crea manualmente un ticket desde el Dashboard (llamada telefónica o ingreso comercial directo),
+ * aplicando cotización referencial D01–E02 y generando siempre un folio nuevo sin fusionar casos previos.
+ */
+async function crearTicketManual(payload = {}) {
+  const nombreRaw = limpiarTextoCampo(payload.cliente_nombre);
+  if (!nombreRaw) {
+    return {
+      ok: false,
+      error: 'missing_cliente_nombre',
+      status: 400,
+      message: 'El nombre del cliente o empresa es obligatorio.',
+    };
+  }
+
+  const telefonoNorm = normalizarTelefonoStorage(payload.telefono);
+  if (!telefonoNorm || !/^\d{8,15}$/.test(telefonoNorm)) {
+    return {
+      ok: false,
+      error: 'invalid_telefono',
+      status: 400,
+      message: 'Ingresa un teléfono válido en formato Chile (+56 9 ...) o internacional (8 a 15 dígitos).',
+    };
+  }
+
+  const motivoRaw = limpiarTextoCampo(payload.tipo_solicitud || payload.motivo_principal) || 'Mantención';
+  const motivoFinal = MOTIVOS_TICKET_VALIDOS.has(motivoRaw) ? motivoRaw : 'Mantención';
+  const equipoTipo = limpiarTextoCampo(payload.equipo_tipo) || null;
+  const equipoMarca = limpiarTextoCampo(payload.equipo_marca) || null;
+  const equipoCapacidad = limpiarTextoCampo(payload.equipo_capacidad) || null;
+  const subtipoMantencion = limpiarTextoCampo(payload.subtipo_mantencion) || null;
+  const sintoma = limpiarTextoCampo(payload.sintoma_observacion) || null;
+  const comuna = limpiarTextoCampo(payload.sucursal_comuna) || null;
+  const direccion = limpiarTextoCampo(payload.sucursal_direccion) || null;
+  const prioRaw = limpiarTextoCampo(payload.prioridad || payload.prioridad_sugerida).toLowerCase();
+  const prioridadFinal = prioRaw === 'alta' ? 'Alta' : prioRaw === 'baja' ? 'Baja' : 'Normal';
+  const cantidadEquipos = normalizarCantidadEquipos(payload.cantidad_equipos);
+
+  const cotizacion = calcularCotizacionBorrador({
+    tipo_solicitud: motivoFinal,
+    equipo_tipo: equipoTipo,
+    equipo_capacidad: equipoCapacidad,
+    subtipo_mantencion: subtipoMantencion,
+    equipo_marca: equipoMarca,
+    prioridad: prioridadFinal,
+    cantidad_equipos: cantidadEquipos,
+  });
+  const cotNeto = cotizacion ? cotizacion.subtotal_neto : null;
+  const cotIva = cotizacion ? cotizacion.iva : null;
+  const cotTotal = cotizacion ? cotizacion.total_clp : null;
+  const requiereEvaluacion = Boolean(
+    payload.requiere_humano ||
+    cotTotal === null ||
+    motivoFinal === 'Instalación' ||
+    motivoFinal === 'Proyecto Comercial'
+  );
+
+  let client;
+  try {
+    client = await pool.connect();
+    await ensureSchema(client);
+    await client.query('BEGIN');
+
+    const clientId = await resolverOCrearClienteTx(client, {
+      telefono: telefonoNorm,
+      nombre: nombreRaw,
+      comuna,
+      direccion,
+      esProyecto: motivoFinal === 'Proyecto Comercial',
+    });
+
+    const insertRes = await client.query(
+      `INSERT INTO casos_triage (
+        cliente_id,
+        motivo_principal,
+        equipo_tipo,
+        equipo_marca,
+        sintoma_observacion,
+        prioridad_sugerida,
+        disponibilidad_cliente,
+        tiene_fotos,
+        requiere_humano,
+        estado,
+        cotizacion_neto,
+        cotizacion_iva,
+        cotizacion_total,
+        catalogo_verificado,
+        cantidad_equipos,
+        equipo_capacidad,
+        subtipo_mantencion,
+        updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, NULL, FALSE, $7, 'en_proceso', $8, $9, $10, $11, $12, $13, $14, CURRENT_TIMESTAMP)
+      RETURNING id`,
+      [
+        clientId,
+        motivoFinal,
+        equipoTipo,
+        equipoMarca,
+        sintoma,
+        prioridadFinal,
+        requiereEvaluacion,
+        cotNeto,
+        cotIva,
+        cotTotal,
+        Boolean(payload.catalogo_verificado),
+        cantidadEquipos,
+        equipoCapacidad,
+        subtipoMantencion,
+      ]
+    );
+    const nuevoId = insertRes.rows[0].id;
+    const rowRes = await client.query(`${BASE_SELECT_TICKETS} WHERE ct.id = $1`, [nuevoId]);
+    await client.query('COMMIT');
+    console.log(`📋 Ticket manual creado desde Dashboard: #${nuevoId} (${motivoFinal} · ${nombreRaw})`);
+    return {
+      ok: true,
+      status: 201,
+      data: normalizarTicketRow(rowRes.rows[0]),
+    };
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    logError('db.crearTicketManual', error);
+    throw error;
   } finally {
     if (client) client.release();
   }
@@ -1442,6 +1593,7 @@ async function registrarMensajeWebhookSiNuevo(claveDedupe, { wamid = '', telefon
 
 module.exports = {
   guardarCasoTriage,
+  crearTicketManual,
   cerrarCasosEnProcesoPorTelefono,
   obtenerEstadoConversacion,
   guardarEstadoConversacion,

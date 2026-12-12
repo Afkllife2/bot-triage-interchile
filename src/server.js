@@ -409,6 +409,50 @@ app.get('/api/tickets', requireTriageAuth, async (req, res) => {
 });
 
 /**
+ * 3B. POST /api/tickets
+ * Crea manualmente un ticket comercial/técnico desde Dashboard (llamada telefónica),
+ * calculando estimación referencial D01–E02 y validando catálogo Kronos.
+ */
+app.post('/api/tickets', requireTriageAuth, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const fichaBase = {
+      tipo_solicitud: body.tipo_solicitud || body.motivo_principal || 'Mantención',
+      equipo_tipo: body.equipo_tipo || '',
+      equipo_marca: body.equipo_marca || '',
+      equipo_capacidad: body.equipo_capacidad || '',
+      cantidad_equipos: body.cantidad_equipos,
+      subtipo_mantencion: body.subtipo_mantencion || '',
+      sintoma_observacion: body.sintoma_observacion || '',
+      prioridad: body.prioridad || body.prioridad_sugerida || 'Normal',
+    };
+    const fichaArnes = body.equipo_marca
+      ? await aplicarArnes(fichaBase, String(body.telefono || 'dashboard'))
+      : fichaBase;
+
+    const resultado = await db.crearTicketManual({
+      ...body,
+      tipo_solicitud: fichaArnes.tipo_solicitud,
+      equipo_tipo: fichaArnes.equipo_tipo,
+      equipo_marca: fichaArnes.equipo_marca,
+      catalogo_verificado: Boolean(fichaArnes.catalogo_verificado),
+    });
+
+    if (!resultado.ok) {
+      return res.status(resultado.status || 400).json({
+        ok: false,
+        error: resultado.message,
+        code: resultado.error,
+      });
+    }
+    return res.status(201).json({ ok: true, data: resultado.data });
+  } catch (error) {
+    console.error('❌ Error en POST /api/tickets:', error.message);
+    return res.status(500).json({ ok: false, error: 'Error al crear ticket manual' });
+  }
+});
+
+/**
  * 4. GET /api/tickets/:id
  * Detalle autenticado de un ticket normalizado (KRON2-152).
  */
