@@ -237,7 +237,12 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
       if (ficha.cliente_nombre) {
         await client.query(
           `UPDATE clientes SET nombre_completo = $1
-           WHERE id = $2 AND (nombre_completo IS NULL OR nombre_completo = '')`,
+           WHERE id = $2 AND (
+             nombre_completo IS NULL
+             OR nombre_completo = ''
+             OR nombre_completo ~ '[\\x00-\\x1F]'
+             OR strpos(nombre_completo, chr(65533)) > 0
+           )`,
           [ficha.cliente_nombre, clientId]
         );
       }
@@ -817,12 +822,14 @@ function normalizarTelefonoStorage(raw) {
  * Crea una reserva de reunión con Benjamín Yáñez validando atómicamente topones (HTTP 409) y vinculando cliente (CA-1..CA-3).
  */
 async function crearReservaReunion(payload = {}) {
-  const nombreRaw = typeof payload.cliente_nombre === 'string' ? payload.cliente_nombre.trim() : '';
+  const nombreRaw = typeof payload.cliente_nombre === 'string'
+    ? payload.cliente_nombre.replace(/[\x00-\x1F\x7F\uFFFD]/g, '').trim()
+    : '';
   const telefonoRaw = normalizarTelefonoStorage(payload.telefono);
   const modStrict = payload.modalidad !== undefined && payload.modalidad !== '';
   const modalidadNorm = normalizarModalidad(payload.modalidad, { estricto: modStrict, defecto: 'Online' });
-  const motivoNorm = (typeof payload.motivo === 'string' && payload.motivo.trim())
-    ? payload.motivo.trim()
+  const motivoNorm = (typeof payload.motivo === 'string' && payload.motivo.replace(/[\x00-\x1F\x7F\uFFFD]/g, '').trim())
+    ? payload.motivo.replace(/[\x00-\x1F\x7F\uFFFD]/g, '').trim()
     : 'Evaluación comercial con Benjamín Yáñez';
   const origenNorm = payload.origen === 'whatsapp' ? 'whatsapp' : 'dashboard';
 
