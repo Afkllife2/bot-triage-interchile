@@ -390,6 +390,7 @@
       font-size: 0.8rem;
       font-weight: 700;
       box-shadow: none;
+      transition: none;
     }
     button.main-tab-btn:hover {
       background: var(--panel);
@@ -506,20 +507,41 @@
     .badge-mod-online { background: var(--sky-soft); color: var(--sky-ink); border: 1px solid var(--sky-border); }
     .badge-mod-presencial { background: var(--amber-soft); color: var(--orange); border: 1px solid var(--amber-border); }
 
-    select.state-select, input.date-input {
+    select.state-select, input.date-input, .search-input {
       background: var(--sheet);
       border: 1px solid var(--line);
       color: var(--ink);
       border-radius: 8px;
-      padding: 0.3rem 0.42rem;
+      padding: 0.32rem 0.5rem;
       font-family: inherit;
-      font-size: 0.72rem;
+      font-size: 0.73rem;
       font-weight: 500;
     }
-    select.state-select:focus, input.date-input:focus {
+    .search-input {
+      min-width: 248px;
+      border-radius: 9999px;
+      padding: 0.36rem 0.85rem;
+      font-size: 0.74rem;
+    }
+    select.state-select:focus, input.date-input:focus, .search-input:focus {
       outline: none;
       border-color: var(--brand);
       box-shadow: 0 0 0 2px rgba(166, 8, 60, 0.12);
+    }
+    .toolbar-left {
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+    }
+    .toolbar-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
     }
 
     .empty-state, #loading {
@@ -531,19 +553,283 @@
     #loading { display: none; }
     #loading.visible { display: block; }
 
-    /* Agenda de Reuniones con Benjamín (Limpia y directa) */
-    .agenda-grid {
-      display: grid;
-      grid-template-columns: minmax(320px, 395px) 1fr;
-      gap: 1rem;
-      align-items: start;
+    /* Agenda Semanal Benjamín (Calendario visual Lun-Vie + Modal limpio) */
+    .agenda-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.85rem;
     }
-    .agenda-card {
+    .agenda-controls-right {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .other-weeks-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+      background: var(--sky-soft);
+      border: 1px solid var(--sky-border);
+      color: var(--sky-ink);
+      border-radius: 12px;
+      padding: 0.52rem 0.9rem;
+      margin-bottom: 0.85rem;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .other-weeks-bar.visible { display: flex; }
+    .other-weeks-chips {
+      display: flex;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button.btn-jump-week {
+      background: var(--sheet);
+      color: var(--sky-ink);
+      border: 1px solid var(--sky-border);
+      border-radius: 9999px;
+      padding: 0.2rem 0.62rem;
+      font-size: 0.71rem;
+      font-weight: 700;
+      box-shadow: none;
+    }
+    button.btn-jump-week:hover {
+      background: var(--sky-ink);
+      color: #ffffff;
+      border-color: var(--sky-ink);
+      box-shadow: none;
+    }
+
+    .week-calendar-card {
       background: var(--sheet);
       border: 1px solid var(--line);
       border-radius: 16px;
-      padding: 1.1rem 1.15rem;
       box-shadow: var(--shadow-card);
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+    .week-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      padding: 0.78rem 1rem;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .week-nav-group {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .week-range-label {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--navy);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      min-width: 210px;
+      text-align: center;
+    }
+    .week-meta-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .week-grid-wrap {
+      overflow-x: auto;
+    }
+    table.week-table {
+      width: 100%;
+      min-width: 820px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    table.week-table thead th {
+      text-align: center;
+      padding: 0.58rem 0.45rem;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--line);
+      border-right: 1px solid var(--line-soft);
+      font-size: 0.72rem;
+      color: var(--navy);
+    }
+    table.week-table thead th:first-child {
+      width: 74px;
+      color: var(--muted);
+    }
+    table.week-table thead th.is-today {
+      background: var(--brand-soft);
+      color: var(--brand);
+      border-bottom: 2px solid var(--brand);
+    }
+    table.week-table tbody td {
+      padding: 0.28rem;
+      height: 54px;
+      border-bottom: 1px solid var(--line-soft);
+      border-right: 1px solid var(--line-soft);
+      vertical-align: stretch;
+    }
+    table.week-table tbody td:last-child,
+    table.week-table thead th:last-child { border-right: none; }
+    table.week-table tbody td.hour-col {
+      background: var(--panel);
+      text-align: center;
+      vertical-align: middle;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    table.week-table tbody tr.lunch-row td {
+      height: 28px;
+      padding: 0.2rem 0.5rem;
+      background: repeating-linear-gradient(-45deg, #f8fafc, #f8fafc 8px, #f1f5f9 8px, #f1f5f9 16px);
+      text-align: center;
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    button.cal-free-btn {
+      width: 100%;
+      height: 100%;
+      min-height: 44px;
+      justify-content: center;
+      border-radius: 9px;
+      background: #f6fef9;
+      border: 1px dashed #bcebd2;
+      color: #0f766e;
+      font-size: 0.71rem;
+      font-weight: 700;
+      padding: 0.25rem;
+      box-shadow: none;
+    }
+    button.cal-free-btn:hover {
+      background: var(--brand-soft);
+      border: 1px solid var(--brand);
+      color: var(--brand);
+      box-shadow: 0 2px 6px rgba(166, 8, 60, 0.12);
+    }
+    .cal-past-cell {
+      width: 100%;
+      height: 100%;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: #f8fafc;
+      color: #cbd5e1;
+      font-size: 0.69rem;
+      font-weight: 600;
+    }
+    button.cal-meeting-card {
+      width: 100%;
+      height: 100%;
+      min-height: 46px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 0.12rem;
+      text-align: left;
+      border-radius: 9px;
+      padding: 0.3rem 0.45rem;
+      font-size: 0.7rem;
+      line-height: 1.22;
+      box-shadow: var(--shadow-sm);
+    }
+    button.cal-meeting-card.st-ingresada {
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      border-left: 3px solid var(--orange);
+      color: #78350f;
+    }
+    button.cal-meeting-card.st-confirmada,
+    button.cal-meeting-card.st-reagendada {
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+      border-left: 3px solid var(--green);
+      color: #064e3b;
+    }
+    button.cal-meeting-card.st-completada {
+      background: var(--sky-soft);
+      border: 1px solid var(--sky-border);
+      border-left: 3px solid var(--sky-ink);
+      color: #0c4a6e;
+    }
+    button.cal-meeting-card.st-cancelada {
+      background: var(--red-soft);
+      border: 1px dashed #fda4af;
+      color: var(--red);
+      opacity: 0.72;
+    }
+    button.cal-meeting-card:hover {
+      filter: brightness(0.97);
+      transform: translateY(-1px);
+      box-shadow: 0 3px 9px rgba(15, 23, 42, 0.1);
+    }
+    .mc-top {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 0.67rem;
+    }
+    .mc-name {
+      font-weight: 700;
+      font-size: 0.72rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .mc-sub {
+      font-size: 0.65rem;
+      opacity: 0.85;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    /* Modales limpios para Agendar / Gestionar cita */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(2px);
+      z-index: 250;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-dialog {
+      width: 100%;
+      max-width: 500px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--sheet);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 1.15rem 1.25rem;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.24);
     }
     .agenda-card-header {
       display: flex;
@@ -764,6 +1050,23 @@
       font-weight: 600;
       cursor: pointer;
     }
+    .detail-box {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.75rem 0.9rem;
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.42rem;
+      margin-bottom: 0.85rem;
+    }
+    .detail-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
 
     footer {
       border-top: 1px solid var(--line);
@@ -784,12 +1087,10 @@
     .footer-inner a { color: var(--brand); text-decoration: none; font-weight: 600; }
     .footer-inner a:hover { text-decoration: underline; }
 
-    @media (max-width: 1024px) {
-      .agenda-grid { grid-template-columns: 1fr; }
-    }
     @media (max-width: 768px) {
       header, main, footer { padding-left: 1rem; padding-right: 1rem; }
       .token-input { width: 100%; }
+      .search-input { width: 100%; }
       .agenda-form-row { grid-template-columns: 1fr; }
     }
   </style>
@@ -809,7 +1110,7 @@
     </div>
     <div class="header-right">
       <div id="auth-form-wrap">
-        <input id="api-token-input" type="password" class="token-input" placeholder="Token de acceso..." autocomplete="off" />
+        <input id="api-token-input" type="password" class="token-input" placeholder="Token de acceso..." autocomplete="off" onkeydown="if(event.key==='Enter')guardarTokenYCargar()" />
         <button class="btn-secondary" onclick="guardarTokenYCargar()">🔑 Conectar</button>
       </div>
       <div id="auth-connected-pill">
@@ -859,13 +1160,13 @@
       <span class="stat-value" id="stat-humano">—</span>
       <span class="stat-sub">Proyectos o por confirmar</span>
     </div>
-    <div class="stat-card normal" data-action="agenda" onclick="cambiarVistaPrincipal('agenda')" title="Abrir Agenda de Reuniones">
+    <div class="stat-card normal" data-action="agenda" onclick="cambiarVistaPrincipal('agenda')" title="Abrir Agenda Semanal de Benjamín">
       <div class="stat-top">
         <span class="stat-label">Reuniones Benjamín</span>
         <span class="stat-num">04</span>
       </div>
       <span class="stat-value" id="stat-reuniones">0</span>
-      <span class="stat-sub" id="stat-reuniones-sub">9 / 9 bloques libres hoy</span>
+      <span class="stat-sub" id="stat-reuniones-sub">Ver calendario semanal Lun–Vie</span>
     </div>
   </div>
 
@@ -917,15 +1218,21 @@
   <!-- VISTA 1: BANDEJA DE TICKETS -->
   <section id="seccion-tickets" class="view-section active" aria-label="Bandeja de Casos">
     <div class="toolbar">
-      <span class="section-title">Casos de Triage y Cotizaciones</span>
-      <div class="filters">
-        <button class="filter-btn active" onclick="filtrar('todos', this)">Todos</button>
-        <button class="filter-btn" onclick="filtrar('en_proceso', this)">⏳ En proceso</button>
-        <button class="filter-btn" onclick="filtrar('derivado', this)">👤 Derivados</button>
-        <button id="flt-alta" class="filter-btn" onclick="filtrar('alta', this)">🔴 Urgentes</button>
-        <button id="flt-humano" class="filter-btn" onclick="filtrar('humano', this)">🟡 Evaluar</button>
-        <button class="filter-btn" onclick="filtrar('agendado', this)">📅 Agendados</button>
-        <button class="filter-btn" onclick="filtrar('resuelto', this)">✅ Resueltos</button>
+      <div class="toolbar-left">
+        <span class="section-title">Tickets WhatsApp y Visitas Técnicas</span>
+        <span class="toolbar-sub">Solicitudes pre-calificadas, cotizaciones PDF referenciales (D01–E02 / Opción A) y coordinación de terreno</span>
+      </div>
+      <div class="toolbar-right">
+        <input id="ticket-search" type="search" class="search-input" placeholder="🔍 Buscar cliente, comuna o #folio..." oninput="aplicarFiltroActual()" />
+        <div class="filters">
+          <button class="filter-btn active" onclick="filtrar('todos', this)">Todos</button>
+          <button class="filter-btn" onclick="filtrar('en_proceso', this)">⏳ En proceso</button>
+          <button class="filter-btn" onclick="filtrar('derivado', this)">👤 Derivados</button>
+          <button id="flt-alta" class="filter-btn" onclick="filtrar('alta', this)">🔴 Urgentes</button>
+          <button id="flt-humano" class="filter-btn" onclick="filtrar('humano', this)">🟡 Evaluar</button>
+          <button class="filter-btn" onclick="filtrar('agendado', this)">📅 Visita agendada</button>
+          <button class="filter-btn" onclick="filtrar('resuelto', this)">✅ Resueltos</button>
+        </div>
       </div>
     </div>
 
@@ -939,7 +1246,7 @@
             <th>Equipo y Motivo</th>
             <th>Estimación (Ref. no oficial)</th>
             <th>Prioridad</th>
-            <th>Estado y Visita</th>
+            <th>Estado y Visita Técnica</th>
             <th>PDF</th>
           </tr>
         </thead>
@@ -951,103 +1258,155 @@
     </div>
   </section>
 
-  <!-- VISTA 2: AGENDA DE REUNIONES CON BENJAMÍN -->
+  <!-- VISTA 2: AGENDA SEMANAL DE REUNIONES CON BENJAMÍN -->
   <section id="calendario-reuniones" class="agenda-section view-section" aria-label="Agenda de Reuniones con Benjamín Yáñez">
-    <div class="agenda-grid">
-      <div class="agenda-card" id="agenda-form-card">
-        <div class="agenda-card-header">
-          <span class="agenda-card-title">📅 Nueva Reunión con Benjamín</span>
-          <span id="agenda-hora-seleccionada" class="badge badge-derivado">Elige hora</span>
-        </div>
-
-        <div class="agenda-form-row">
-          <div class="agenda-field">
-            <label for="reunion-fecha">Fecha (Lun–Vie)</label>
-            <input type="date" id="reunion-fecha" class="agenda-input" onchange="cargarReuniones()" />
-          </div>
-          <div class="agenda-field">
-            <label>Modalidad</label>
-            <input type="hidden" id="reunion-modalidad" value="Online" />
-            <div class="mod-toggle" role="group" aria-label="Modalidad de reunión">
-              <button type="button" id="btn-mod-online" class="mod-opt active" onclick="seleccionarModalidad('Online')">💻 Online</button>
-              <button type="button" id="btn-mod-presencial" class="mod-opt" onclick="seleccionarModalidad('Presencial')">📍 Presencial</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="agenda-field">
-          <div class="field-label-row">
-            <label id="lbl-reunion-detalle" for="reunion-detalle-modalidad">Enlace videollamada (opcional)</label>
-            <button type="button" id="btn-oficina-rapida" class="btn-chip-inline" style="display:none" onclick="usarOficinaInterChile()">Usar Oficina InterChile</button>
-          </div>
-          <input type="text" id="reunion-detalle-modalidad" class="agenda-input" placeholder="Por defecto: Google Meet al confirmar" />
-        </div>
-
-        <div class="agenda-field">
-          <div class="field-label-row">
-            <label>Horario (09–12 · 14–18 hrs)</label>
-            <span id="agenda-disp-badge" class="badge badge-normal">9 / 9 libres</span>
-          </div>
-          <div id="reunion-slots" class="slots-grid" role="group" aria-label="Horarios disponibles"></div>
-        </div>
-
-        <div class="agenda-form-row">
-          <div class="agenda-field">
-            <label for="reunion-cliente">Cliente / Empresa</label>
-            <input type="text" id="reunion-cliente" class="agenda-input" placeholder="Ej: Clínica Las Condes" />
-          </div>
-          <div class="agenda-field">
-            <label for="reunion-telefono">Teléfono (opcional)</label>
-            <input type="text" id="reunion-telefono" class="agenda-input" placeholder="Ej: 56912345678" />
-          </div>
-        </div>
-
-        <div class="agenda-field">
-          <label for="reunion-motivo">Motivo (opcional)</label>
-          <input type="text" id="reunion-motivo" class="agenda-input" placeholder="Ej: Revisar cotización / Chiller" />
-        </div>
-
-        <div id="agenda-feedback" class="agenda-feedback" role="alert"></div>
-
-        <button type="button" id="btn-reservar-reunion" style="width:100%;justify-content:center" onclick="crearReservaDashboard()">📅 Reservar Reunión</button>
+    <div class="agenda-topbar">
+      <div class="toolbar-left">
+        <span class="section-title">Agenda Comercial de Benjamín Yáñez</span>
+        <span class="toolbar-sub">Reuniones comerciales Online o Presenciales (Lun–Vie · 09:00–12:00 / 14:00–18:00 hrs). Haz clic en cualquier bloque disponible para reservar o en una cita para gestionarla.</span>
       </div>
+      <div class="agenda-controls-right">
+        <div class="modalidad-filter-wrap">
+          <button type="button" class="mod-filter-btn active" onclick="filtrarReunionesPorModalidad('todas', this)">Todas</button>
+          <button type="button" class="mod-filter-btn" onclick="filtrarReunionesPorModalidad('Online', this)">💻 Online</button>
+          <button type="button" class="mod-filter-btn" onclick="filtrarReunionesPorModalidad('Presencial', this)">📍 Presencial</button>
+          <label class="agenda-check-label">
+            <input type="checkbox" id="reunion-incluir-canceladas" onchange="cargarReuniones()" />
+            Canceladas
+          </label>
+        </div>
+        <button type="button" onclick="abrirModalNuevaReunion()">+ Nueva Reunión</button>
+      </div>
+    </div>
 
-      <div class="table-wrap" id="tabla-reuniones-wrap">
-        <div class="agenda-table-header">
-          <span class="agenda-card-title">Reuniones Programadas (WhatsApp + Web)</span>
-          <div class="modalidad-filter-wrap">
-            <button type="button" class="mod-filter-btn active" onclick="filtrarReunionesPorModalidad('todas', this)">Todas</button>
-            <button type="button" class="mod-filter-btn" onclick="filtrarReunionesPorModalidad('Online', this)">💻 Online</button>
-            <button type="button" class="mod-filter-btn" onclick="filtrarReunionesPorModalidad('Presencial', this)">📍 Presencial</button>
-            <label class="agenda-check-label">
-              <input type="checkbox" id="reunion-incluir-canceladas" onchange="cargarReuniones()" />
-              Canceladas
-            </label>
-            <span id="reunion-total-pill" class="badge badge-derivado">0</span>
-          </div>
+    <!-- Aviso rápido cuando existan reuniones en semanas distintas a la mostrada -->
+    <div id="agenda-otras-semanas" class="other-weeks-bar">
+      <span id="agenda-otras-label">📌 Reuniones en otras semanas:</span>
+      <div id="agenda-otras-chips" class="other-weeks-chips"></div>
+    </div>
+
+    <!-- Calendario Semanal Visual (Lun - Vie) -->
+    <div class="week-calendar-card" id="agenda-semana-card">
+      <div class="week-nav-bar">
+        <div class="week-nav-group">
+          <button type="button" class="btn-secondary btn-row" onclick="navegarSemana(-7)">‹ Semana ant.</button>
+          <span id="agenda-semana-rango" class="week-range-label">Semana Lun–Vie</span>
+          <button type="button" class="btn-secondary btn-row" onclick="navegarSemana(7)">Semana sig. ›</button>
+          <button type="button" class="btn-secondary btn-row" onclick="navegarSemana(0)">Ir a hoy</button>
         </div>
-        <div style="overflow-x:auto">
-          <table id="tabla-reuniones">
-            <thead>
-              <tr>
-                <th>Folio</th>
-                <th>Fecha / Hora</th>
-                <th>Cliente</th>
-                <th>Modalidad y Lugar / Acceso</th>
-                <th>Origen</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="tbody-reuniones"></tbody>
-          </table>
+        <div class="week-meta-group">
+          <span id="agenda-semana-resumen" class="badge badge-normal">0 / 45 libres</span>
+          <span id="reunion-total-pill" class="badge badge-derivado">0 activas</span>
         </div>
-        <div id="reuniones-empty" class="empty-state" style="display:none">
-          <p>No hay reuniones para mostrar. Reserva un bloque con Benjamín a la izquierda o desde WhatsApp.</p>
-        </div>
+      </div>
+      <div id="agenda-semana-grid" class="week-grid-wrap"></div>
+    </div>
+
+    <!-- Listado consolidado debajo para acceso rápido histórico/futuro -->
+    <div class="table-wrap" id="tabla-reuniones-wrap">
+      <div class="agenda-table-header">
+        <span class="agenda-card-title">Listado Completo de Reuniones (WhatsApp + Web)</span>
+        <span class="toolbar-sub">Pulsa «Ver semana» para ubicar cualquier cita en la grilla superior</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table id="tabla-reuniones">
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Fecha / Hora</th>
+              <th>Cliente</th>
+              <th>Modalidad y Lugar / Acceso</th>
+              <th>Origen</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-reuniones"></tbody>
+        </table>
+      </div>
+      <div id="reuniones-empty" class="empty-state" style="display:none">
+        <p>No hay reuniones para mostrar. Haz clic en cualquier bloque verde del calendario semanal o pulsa «+ Nueva Reunión».</p>
       </div>
     </div>
   </section>
+
+  <!-- MODAL: NUEVA REUNIÓN CON BENJAMÍN (Conserva los IDs de disponibilidad y pruebas) -->
+  <div id="modal-nueva-reunion" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-nueva-title" onclick="if(event.target===this)cerrarModalNuevaReunion()">
+    <div class="modal-dialog" id="agenda-form-card">
+      <div class="agenda-card-header">
+        <div>
+          <span id="modal-nueva-title" class="agenda-card-title">📅 Nueva Reunión con Benjamín</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.45rem">
+          <span id="agenda-hora-seleccionada" class="badge badge-derivado">Elige hora</span>
+          <button type="button" class="btn-secondary btn-row" onclick="cerrarModalNuevaReunion()" aria-label="Cerrar">✕</button>
+        </div>
+      </div>
+
+      <div class="agenda-form-row">
+        <div class="agenda-field">
+          <label for="reunion-fecha">Fecha (Lun–Vie)</label>
+          <input type="date" id="reunion-fecha" class="agenda-input" onchange="onCambioFechaModal()" />
+        </div>
+        <div class="agenda-field">
+          <label>Modalidad</label>
+          <input type="hidden" id="reunion-modalidad" value="Online" />
+          <div class="mod-toggle" role="group" aria-label="Modalidad de reunión">
+            <button type="button" id="btn-mod-online" class="mod-opt active" onclick="seleccionarModalidad('Online')">💻 Online</button>
+            <button type="button" id="btn-mod-presencial" class="mod-opt" onclick="seleccionarModalidad('Presencial')">📍 Presencial</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="agenda-field">
+        <div class="field-label-row">
+          <label id="lbl-reunion-detalle" for="reunion-detalle-modalidad">Enlace videollamada (opcional)</label>
+          <button type="button" id="btn-oficina-rapida" class="btn-chip-inline" style="display:none" onclick="usarOficinaInterChile()">Usar Oficina InterChile</button>
+        </div>
+        <input type="text" id="reunion-detalle-modalidad" class="agenda-input" placeholder="Por defecto: Google Meet al confirmar" />
+      </div>
+
+      <div class="agenda-field">
+        <div class="field-label-row">
+          <label>Horario (09–12 · 14–18 hrs)</label>
+          <span id="agenda-disp-badge" class="badge badge-normal">9 / 9 libres</span>
+        </div>
+        <div id="reunion-slots" class="slots-grid" role="group" aria-label="Horarios disponibles"></div>
+      </div>
+
+      <div class="agenda-form-row">
+        <div class="agenda-field">
+          <label for="reunion-cliente">Cliente / Empresa</label>
+          <input type="text" id="reunion-cliente" class="agenda-input" placeholder="Ej: Clínica Las Condes" />
+        </div>
+        <div class="agenda-field">
+          <label for="reunion-telefono">Teléfono (opcional)</label>
+          <input type="text" id="reunion-telefono" class="agenda-input" placeholder="Ej: 56912345678" />
+        </div>
+      </div>
+
+      <div class="agenda-field">
+        <label for="reunion-motivo">Motivo (opcional)</label>
+        <input type="text" id="reunion-motivo" class="agenda-input" placeholder="Ej: Revisar cotización / Chiller" />
+      </div>
+
+      <div id="agenda-feedback" class="agenda-feedback" role="alert"></div>
+
+      <button type="button" id="btn-reservar-reunion" style="width:100%;justify-content:center" onclick="crearReservaDashboard()">📅 Reservar Reunión</button>
+    </div>
+  </div>
+
+  <!-- MODAL: DETALLE Y GESTIÓN DE REUNIÓN EXISTENTE -->
+  <div id="modal-detalle-reunion" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-det-title" onclick="if(event.target===this)cerrarModalDetalleReunion()">
+    <div class="modal-dialog">
+      <div class="agenda-card-header">
+        <span id="modal-det-title" class="agenda-card-title">Detalle de Reunión</span>
+        <button type="button" class="btn-secondary btn-row" onclick="cerrarModalDetalleReunion()" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="modal-det-body" class="detail-box"></div>
+      <div id="modal-det-actions" class="detail-actions"></div>
+    </div>
+  </div>
 </main>
 
 <footer>
@@ -1249,13 +1608,14 @@
     const total = tickets.length;
     const alta = tickets.filter(t => (t.prioridad_sugerida || '').toLowerCase().includes('alta')).length;
     const humano = tickets.filter(t => t.requiere_humano).length;
+    const pendientes = tickets.filter(t => t.estado === 'en_proceso' || t.estado === 'derivado').length;
     const agendados = tickets.filter(t => t.estado === 'agendado').length;
     const resueltos = tickets.filter(t => t.estado === 'resuelto').length;
 
     document.getElementById('stat-total').textContent = total;
     document.getElementById('stat-alta').textContent = alta;
     document.getElementById('stat-humano').textContent = humano;
-    document.getElementById('stat-estados').textContent = `${agendados} agendados · ${resueltos} resueltos`;
+    document.getElementById('stat-estados').textContent = `${pendientes} pend. · ${agendados} agend. · ${resueltos} res.`;
     const tabT = document.getElementById('tab-btn-tickets');
     if (tabT) tabT.textContent = `📋 Tickets (${total})`;
   }
@@ -1275,6 +1635,24 @@
     if (filtroActual === 'humano') filtrados = todosLosTickets.filter(t => t.requiere_humano);
     if (filtroActual === 'agendado') filtrados = todosLosTickets.filter(t => t.estado === 'agendado');
     if (filtroActual === 'resuelto') filtrados = todosLosTickets.filter(t => t.estado === 'resuelto');
+
+    const q = (document.getElementById('ticket-search')?.value || '').trim().toLowerCase();
+    if (q) {
+      filtrados = filtrados.filter(t => {
+        const hay = [
+          '#' + t.id,
+          t.cliente_nombre,
+          t.nombre_completo,
+          t.telefono,
+          t.sucursal_comuna,
+          t.motivo_principal,
+          t.equipo_tipo,
+          t.equipo_marca,
+          t.sintoma_observacion,
+        ].filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+    }
     renderTabla(filtrados);
   }
 
@@ -1375,7 +1753,7 @@
     if (tickets.length === 0) {
       document.getElementById('tabla').style.display = 'none';
       document.getElementById('empty').style.display = 'block';
-      document.getElementById('empty-text').textContent = 'No hay tickets que coincidan con el filtro.';
+      document.getElementById('empty-text').textContent = 'No hay tickets que coincidan con el filtro o búsqueda.';
       return;
     }
 
@@ -1383,6 +1761,13 @@
     document.getElementById('tabla').style.display = 'table';
     const tbody = document.getElementById('tbody');
     tbody.innerHTML = '';
+
+    const badgeEstadoMapa = {
+      en_proceso: { cls: 'badge-ingresada', lbl: '⏳ En proceso' },
+      derivado: { cls: 'badge-derivado', lbl: '👤 Derivado' },
+      agendado: { cls: 'badge-normal', lbl: '📅 Agendado' },
+      resuelto: { cls: 'badge-normal', lbl: '✅ Resuelto' },
+    };
 
     tickets.forEach(t => {
       const esAlta = (t.prioridad_sugerida || '').toLowerCase().includes('alta');
@@ -1392,6 +1777,7 @@
       const fechaVisitaLocal = toDatetimeLocalValue(t.fecha_visita);
       const fechaVisitaLegible = formatVisitaLegible(t.fecha_visita);
       const mostrarFechaInput = t.estado === 'agendado' || Boolean(fechaVisitaLocal);
+      const stMeta = badgeEstadoMapa[t.estado] || { cls: 'badge-derivado', lbl: esc(t.estado || '—') };
 
       const nombre = esc(t.cliente_nombre || t.nombre_completo || 'Sin nombre');
       const tel = esc(t.telefono || '—');
@@ -1404,7 +1790,8 @@
       fila.innerHTML = `
         <td>
           <strong>#${t.id}</strong><br/>
-          <span style="font-size:0.71rem;color:var(--text-muted)">${fecha}</span>
+          <span class="badge ${stMeta.cls}" style="margin:2px 0;font-size:0.64rem">${stMeta.lbl}</span><br/>
+          <span style="font-size:0.7rem;color:var(--text-muted)">${fecha}</span>
         </td>
         <td>
           <strong>${nombre}</strong> · <span style="font-size:0.73rem;color:var(--muted)">${ubicacion}</span><br/>
@@ -1432,7 +1819,7 @@
             <input id="fecha-${t.id}" type="datetime-local" class="date-input" style="display:${mostrarFechaInput ? 'inline-block' : 'none'}" value="${fechaVisitaLocal}" />
             <button class="btn-row" onclick="guardarEstadoTicket(${t.id}, '${esc(t.updated_at || '')}')">Guardar</button>
           </div>
-          ${fechaVisitaLegible ? `<div style="margin-top:3px;font-size:0.71rem;font-weight:600;color:var(--sky-ink)">📅 ${esc(fechaVisitaLegible)}</div>` : ''}
+          ${fechaVisitaLegible ? `<div style="margin-top:3px;font-size:0.71rem;font-weight:600;color:var(--sky-ink)">📅 Visita: ${esc(fechaVisitaLegible)}</div>` : ''}
         </td>
         <td>
           <button class="btn-secondary btn-row" onclick="descargarPdfTicket(${t.id})">📄 PDF</button>
@@ -1443,9 +1830,16 @@
   }
 
   const BLOQUES_POR_DEFECTO = ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
+  const BLOQUES_MANANA = ['09:00', '10:00', '11:00', '12:00'];
+  const BLOQUES_TARDE = ['14:00', '15:00', '16:00', '17:00', '18:00'];
+  const DIAS_SEMANA_NOMBRES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
+  const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
   let horaSeleccionadaReunion = '';
   let todasLasReuniones = [];
   let filtroModalidadReunion = 'todas';
+  let semanaInicioIso = '';
+  let sesionAgendaAutenticada = false;
 
   function seleccionarModalidad(mod) {
     const modInput = document.getElementById('reunion-modalidad');
@@ -1495,6 +1889,7 @@
     document.querySelectorAll('.mod-filter-btn').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
     renderizarTablaReuniones(todasLasReuniones);
+    renderizarCalendarioSemanal();
   }
 
   function formatearDetalleModalidadHTML(reunion) {
@@ -1549,6 +1944,144 @@
     });
   }
 
+  function parseIsoDateUTC(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
+    if (!m) return null;
+    return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  }
+
+  function addDaysISO(iso, days) {
+    const d = parseIsoDateUTC(iso);
+    if (!d) return iso;
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function mondayOfWeekISO(iso) {
+    const d = parseIsoDateUTC(iso) || parseIsoDateUTC(fechaHoyChileUI());
+    const dow = d.getUTCDay();
+    const diff = dow === 0 ? -6 : 1 - dow;
+    d.setUTCDate(d.getUTCDate() + diff);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function formatDiaCorto(iso) {
+    const d = parseIsoDateUTC(iso);
+    if (!d) return iso;
+    const dd = String(d.getUTCDate()).padStart(2, '0');
+    const mm = MESES_CORTOS[d.getUTCMonth()] || '';
+    return `${dd} ${mm}`;
+  }
+
+  function navegarSemana(deltaDias) {
+    if (deltaDias === 0) {
+      semanaInicioIso = mondayOfWeekISO(proximoDiaHabilUI(fechaHoyChileUI()));
+    } else {
+      semanaInicioIso = addDaysISO(semanaInicioIso || mondayOfWeekISO(proximoDiaHabilUI(fechaHoyChileUI())), deltaDias);
+    }
+    renderizarCalendarioSemanal();
+  }
+
+  function irASemanaDeFecha(fechaIso) {
+    if (!fechaIso) return;
+    semanaInicioIso = mondayOfWeekISO(fechaIso);
+    renderizarCalendarioSemanal();
+    document.getElementById('agenda-semana-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function abrirModalNuevaReunion(fechaOpt, horaOpt) {
+    const modal = document.getElementById('modal-nueva-reunion');
+    const fechaInput = document.getElementById('reunion-fecha');
+    const fb = document.getElementById('agenda-feedback');
+    if (fb) fb.className = 'agenda-feedback';
+
+    const hoyUI = fechaHoyChileUI();
+    const targetFecha = fechaOpt || (fechaInput?.value) || proximoDiaHabilUI(hoyUI);
+    if (fechaInput) {
+      fechaInput.min = hoyUI;
+      fechaInput.value = targetFecha;
+    }
+
+    if (horaOpt) {
+      seleccionarBloqueHorario(horaOpt);
+    } else {
+      seleccionarBloqueHorario('');
+    }
+    actualizarSlotsModalDesdeMemoria(targetFecha);
+    modal?.classList.add('open');
+    document.getElementById('reunion-cliente')?.focus();
+  }
+
+  function cerrarModalNuevaReunion() {
+    document.getElementById('modal-nueva-reunion')?.classList.remove('open');
+  }
+
+  function onCambioFechaModal() {
+    const f = document.getElementById('reunion-fecha')?.value;
+    if (f) {
+      semanaInicioIso = mondayOfWeekISO(f);
+      renderizarCalendarioSemanal();
+    }
+    cargarReuniones();
+  }
+
+  function actualizarSlotsModalDesdeMemoria(fechaIso) {
+    const ocupados = todasLasReuniones
+      .filter(r => r.fecha_reunion === fechaIso && r.estado !== 'cancelada')
+      .map(r => r.hora_reunion);
+    const disponibles = BLOQUES_POR_DEFECTO.filter(h => !ocupados.includes(h));
+    renderizarBloquesHorario({
+      fecha: fechaIso,
+      bloques_totales: BLOQUES_POR_DEFECTO,
+      ocupados,
+      disponibles,
+    });
+  }
+
+  function abrirModalDetalleReunion(idNum) {
+    const r = todasLasReuniones.find(item => Number(item.id) === Number(idNum));
+    if (!r) return;
+    const modal = document.getElementById('modal-detalle-reunion');
+    const titleEl = document.getElementById('modal-det-title');
+    const bodyEl = document.getElementById('modal-det-body');
+    const actEl = document.getElementById('modal-det-actions');
+    if (!modal || !titleEl || !bodyEl || !actEl) return;
+
+    const esPresencial = r.modalidad === 'Presencial';
+    const esWa = r.origen === 'whatsapp';
+    const estadoLabel =
+      r.estado === 'ingresada' ? '⏳ ingresada' :
+      r.estado === 'confirmada' ? '✓ confirmada' :
+      r.estado === 'completada' ? '✔ completada' : r.estado;
+
+    titleEl.textContent = `Reunión #R-${r.id} · ${r.fecha_reunion} (${r.hora_reunion} hrs)`;
+    bodyEl.innerHTML = `
+      <div><strong>Cliente:</strong> ${esc(r.cliente_nombre || 'Cliente InterChile')} ${r.telefono ? `· <span style="font-family:monospace">${esc(r.telefono)}</span>` : ''}</div>
+      <div><strong>Estado:</strong> <span class="badge ${r.estado === 'confirmada' ? 'badge-normal' : r.estado === 'cancelada' ? 'badge-cancelada' : r.estado === 'completada' ? 'badge-derivado' : 'badge-ingresada'}">${esc(estadoLabel)}</span> · <strong>Origen:</strong> ${esWa ? '📱 WhatsApp' : '🖥️ Web'}</div>
+      <div><strong>Modalidad:</strong> ${esPresencial ? '📍 Presencial' : '💻 Online'}</div>
+      ${formatearDetalleModalidadHTML(r)}
+      <div><strong>Motivo:</strong> ${esc(r.motivo || 'Evaluación comercial con Benjamín Yáñez')}</div>
+    `;
+
+    const btns = [];
+    if (r.estado === 'ingresada') {
+      btns.push(`<button type="button" onclick="cerrarModalDetalleReunion();cambiarEstadoReunion(${Number(r.id)}, 'confirmada')">✓ Confirmar cita</button>`);
+    }
+    if (r.estado === 'confirmada' || r.estado === 'reagendada') {
+      btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleReunion();cambiarEstadoReunion(${Number(r.id)}, 'completada')">✔ Marcar completada</button>`);
+    }
+    if (r.estado !== 'cancelada' && r.estado !== 'completada') {
+      btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleReunion();cambiarEstadoReunion(${Number(r.id)}, 'cancelada')">Cancelar cita</button>`);
+    }
+    btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleReunion()">Cerrar</button>`);
+    actEl.innerHTML = btns.join('');
+    modal.classList.add('open');
+  }
+
+  function cerrarModalDetalleReunion() {
+    document.getElementById('modal-detalle-reunion')?.classList.remove('open');
+  }
+
   function renderizarBloquesHorario(disponibilidad) {
     const cont = document.getElementById('reunion-slots');
     if (!cont) return;
@@ -1564,10 +2097,6 @@
     if (dispBadge) {
       dispBadge.textContent = `${libresCount} / ${totales.length} libres`;
       dispBadge.className = 'badge ' + (libresCount > 0 ? 'badge-normal' : 'badge-alta');
-    }
-    const statReuSub = document.getElementById('stat-reuniones-sub');
-    if (statReuSub) {
-      statReuSub.textContent = `${libresCount} / ${totales.length} bloques libres`;
     }
 
     if (horaSeleccionadaReunion && ocupadosSet.has(horaSeleccionadaReunion)) {
@@ -1588,6 +2117,156 @@
       }
       cont.appendChild(btn);
     });
+  }
+
+  function renderizarCalendarioSemanal() {
+    const gridEl = document.getElementById('agenda-semana-grid');
+    const rangoEl = document.getElementById('agenda-semana-rango');
+    const resEl = document.getElementById('agenda-semana-resumen');
+    const otrasBar = document.getElementById('agenda-otras-semanas');
+    const otrasChips = document.getElementById('agenda-otras-chips');
+    const statReuSub = document.getElementById('stat-reuniones-sub');
+    if (!gridEl) return;
+
+    const hoyUI = fechaHoyChileUI();
+    if (!semanaInicioIso) {
+      semanaInicioIso = mondayOfWeekISO(proximoDiaHabilUI(hoyUI));
+    }
+
+    const dias = [0, 1, 2, 3, 4].map(off => addDaysISO(semanaInicioIso, off));
+    const finSemana = dias[4];
+    if (rangoEl) {
+      rangoEl.textContent = `Semana ${formatDiaCorto(semanaInicioIso)} – ${formatDiaCorto(finSemana)}`;
+    }
+
+    if (!sesionAgendaAutenticada) {
+      gridEl.innerHTML = '<div class="empty-state">Conéctate arriba con tu Bearer Token para visualizar el calendario semanal y los bloques disponibles de Benjamín.</div>';
+      if (otrasBar) otrasBar.classList.remove('visible');
+      return;
+    }
+
+    const listaVisible = filtroModalidadReunion === 'todas'
+      ? todasLasReuniones
+      : todasLasReuniones.filter(r => r.modalidad === filtroModalidadReunion);
+
+    // Mapear citas por YYYY-MM-DD|HH:mm (priorizando activas sobre canceladas)
+    const mapa = new Map();
+    const ordenadas = [...listaVisible].sort((a, b) => (a.estado === 'cancelada' ? 1 : -1) - (b.estado === 'cancelada' ? 1 : -1));
+    ordenadas.forEach(r => {
+      const k = `${r.fecha_reunion}|${r.hora_reunion}`;
+      if (!mapa.has(k)) mapa.set(k, r);
+    });
+
+    // Mapa sin filtro de modalidad para saber disponibilidad real anti-topón
+    const ocupadosRealSet = new Set(
+      todasLasReuniones
+        .filter(r => r.estado !== 'cancelada')
+        .map(r => `${r.fecha_reunion}|${r.hora_reunion}`)
+    );
+
+    let reservablesSemana = 0;
+    let totalFuturosSemana = 0;
+    dias.forEach(f => {
+      if (f >= hoyUI) {
+        BLOQUES_POR_DEFECTO.forEach(h => {
+          totalFuturosSemana++;
+          if (!ocupadosRealSet.has(`${f}|${h}`)) reservablesSemana++;
+        });
+      }
+    });
+    const esSemanaPasada = totalFuturosSemana === 0;
+
+    if (resEl) {
+      if (esSemanaPasada) {
+        resEl.textContent = 'Semana pasada · histórico';
+        resEl.className = 'badge badge-derivado';
+      } else {
+        resEl.textContent = `${reservablesSemana} / ${totalFuturosSemana} libres esta semana`;
+        resEl.className = 'badge ' + (reservablesSemana > 0 ? 'badge-normal' : 'badge-alta');
+      }
+    }
+    if (statReuSub) {
+      const prox = [...todasLasReuniones]
+        .filter(r => r.estado !== 'cancelada' && r.fecha_reunion >= hoyUI)
+        .sort((a, b) => `${a.fecha_reunion} ${a.hora_reunion}`.localeCompare(`${b.fecha_reunion} ${b.hora_reunion}`))[0];
+      const baseSemanaActiva = mondayOfWeekISO(proximoDiaHabilUI(hoyUI));
+      const diasActivos = [0, 1, 2, 3, 4].map(off => addDaysISO(baseSemanaActiva, off));
+      let libresAct = 0;
+      let totalAct = 0;
+      diasActivos.forEach(f => {
+        if (f >= hoyUI) {
+          BLOQUES_POR_DEFECTO.forEach(h => {
+            totalAct++;
+            if (!ocupadosRealSet.has(`${f}|${h}`)) libresAct++;
+          });
+        }
+      });
+      statReuSub.textContent = prox
+        ? `Próx: ${formatDiaCorto(prox.fecha_reunion)} ${prox.hora_reunion} · ${libresAct}/${totalAct} libres sem.`
+        : `${libresAct} / ${totalAct} bloques libres esta semana`;
+    }
+
+    // Mostrar chips de reuniones activas fuera de la semana visible para que nada quede "oculto"
+    const activasFuera = todasLasReuniones.filter(
+      r => r.estado !== 'cancelada' && (r.fecha_reunion < semanaInicioIso || r.fecha_reunion > finSemana)
+    );
+    if (otrasBar && otrasChips) {
+      if (activasFuera.length > 0) {
+        otrasBar.classList.add('visible');
+        otrasChips.innerHTML = activasFuera.slice(0, 6).map(r =>
+          `<button type="button" class="btn-jump-week" onclick="irASemanaDeFecha('${esc(r.fecha_reunion)}')">#R-${Number(r.id)} · ${esc(formatDiaCorto(r.fecha_reunion))} ${esc(r.hora_reunion)} (${esc(r.cliente_nombre || 'Cliente')}) →</button>`
+        ).join('');
+      } else {
+        otrasBar.classList.remove('visible');
+      }
+    }
+
+    const renderFilaBloques = (bloques) => bloques.map(hora => {
+      const celdas = dias.map(fecha => {
+        const key = `${fecha}|${hora}`;
+        const reunion = mapa.get(key);
+        const ocupadoReal = ocupadosRealSet.has(key);
+        if (reunion) {
+          const stCls = `st-${reunion.estado || 'ingresada'}`;
+          const icoMod = reunion.modalidad === 'Presencial' ? '📍' : '💻';
+          const icoOrig = reunion.origen === 'whatsapp' ? '📱' : '🖥️';
+          const estTxt = reunion.estado === 'confirmada' ? '✓ Conf.' : reunion.estado === 'completada' ? '✔ Lista' : reunion.estado === 'cancelada' ? '✕ Canc.' : '⏳ Ing.';
+          return `<td>
+            <button type="button" class="cal-meeting-card ${esc(stCls)}" onclick="abrirModalDetalleReunion(${Number(reunion.id)})" title="${esc((reunion.cliente_nombre || '') + ' · ' + (reunion.detalle_modalidad || ''))}">
+              <span class="mc-top"><span>#R-${Number(reunion.id)} ${icoMod}</span><span>${estTxt}</span></span>
+              <span class="mc-name">${esc(reunion.cliente_nombre || 'Cliente InterChile')}</span>
+              <span class="mc-sub">${icoOrig} ${esc(reunion.modalidad)}</span>
+            </button>
+          </td>`;
+        }
+        if (ocupadoReal) {
+          return `<td><div class="cal-past-cell" title="Bloque reservado en otra modalidad">Ocupado</div></td>`;
+        }
+        if (fecha < hoyUI) {
+          return `<td><div class="cal-past-cell">Pasado</div></td>`;
+        }
+        return `<td><button type="button" class="cal-free-btn" onclick="abrirModalNuevaReunion('${esc(fecha)}','${esc(hora)}')">+ ${esc(hora)}</button></td>`;
+      }).join('');
+      return `<tr><td class="hour-col">${esc(hora)}</td>${celdas}</tr>`;
+    }).join('');
+
+    const thDias = dias.map((f, idx) => {
+      const esHoy = f === hoyUI;
+      return `<th class="${esHoy ? 'is-today' : ''}">${DIAS_SEMANA_NOMBRES[idx]} ${formatDiaCorto(f)}${esHoy ? ' · Hoy' : ''}</th>`;
+    }).join('');
+
+    gridEl.innerHTML = `
+      <table class="week-table" aria-label="Calendario semanal Lun-Vie">
+        <thead>
+          <tr><th>Hora</th>${thDias}</tr>
+        </thead>
+        <tbody>
+          ${renderFilaBloques(BLOQUES_MANANA)}
+          <tr class="lunch-row"><td colspan="6">🍽️ 13:00 – 14:00 hrs · Bloque Colación (sin atención)</td></tr>
+          ${renderFilaBloques(BLOQUES_TARDE)}
+        </tbody>
+      </table>
+    `;
   }
 
   function renderizarTablaReuniones(reuniones) {
@@ -1654,6 +2333,7 @@
         <td><span class="badge ${estadoClass}">${esc(estadoLabel)}</span></td>
         <td>
           <div style="display:flex;gap:0.3rem;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn-secondary btn-row" onclick="irASemanaDeFecha('${esc(r.fecha_reunion)}')" title="Ubicar en calendario semanal">📅 Ver semana</button>
             ${r.estado === 'ingresada'
               ? `<button type="button" class="btn-row" onclick="cambiarEstadoReunion(${idNum}, 'confirmada')">✓ Confirmar</button>`
               : ''}
@@ -1710,6 +2390,9 @@
         `⚠️ El ${fecha} es fin de semana. Benjamín atiende de lunes a viernes (09:00–12:00 y 14:00–18:00 hrs). Próximo día hábil: ${prox}.`,
         'err'
       );
+    } else {
+      const fb = document.getElementById('agenda-feedback');
+      if (fb && fb.classList.contains('err')) fb.className = 'agenda-feedback';
     }
 
     try {
@@ -1720,18 +2403,23 @@
       });
       const res = await fetch('/api/reuniones?' + qs.toString(), { headers: headersAutenticados() });
       if (res.status === 401 || res.status === 503) {
+        sesionAgendaAutenticada = false;
         renderizarBloquesHorario(null);
+        renderizarCalendarioSemanal();
         return;
       }
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || 'Error cargando reuniones');
+      sesionAgendaAutenticada = true;
       const dispRender = esFinDeSemanaUI(fecha)
         ? { fecha, bloques_totales: BLOQUES_POR_DEFECTO, ocupados: [...BLOQUES_POR_DEFECTO], disponibles: [] }
         : json.disponibilidad;
-      renderizarBloquesHorario(dispRender);
       renderizarTablaReuniones(json.data || []);
+      renderizarBloquesHorario(dispRender);
+      renderizarCalendarioSemanal();
     } catch (err) {
       renderizarBloquesHorario(null);
+      renderizarCalendarioSemanal();
       mostrarFeedbackAgenda('No se pudo cargar disponibilidad: ' + err.message, 'err');
     }
   }
@@ -1799,14 +2487,15 @@
       const detalleTxt = r.modalidad === 'Presencial'
         ? `📍 ${r.detalle_modalidad}`
         : `💻 ${r.detalle_modalidad}`;
-      mostrarFeedbackAgenda(`✅ Solicitud #R-${r.id} ingresada para el ${r.fecha_reunion} a las ${r.hora_reunion} (${detalleTxt}).`, 'ok');
-      mostrarToast(`✅ Reunión #R-${r.id} ${r.modalidad} ingresada (${r.fecha_reunion} ${r.hora_reunion})`, 'ok');
+      mostrarToast(`✅ Reunión #R-${r.id} ${r.modalidad} ingresada (${r.fecha_reunion} ${r.hora_reunion} · ${detalleTxt})`, 'ok');
       document.getElementById('reunion-cliente').value = '';
       document.getElementById('reunion-telefono').value = '';
       document.getElementById('reunion-motivo').value = '';
       document.getElementById('reunion-detalle-modalidad').value = '';
       actualizarUISegunModalidad();
       seleccionarBloqueHorario('');
+      semanaInicioIso = mondayOfWeekISO(r.fecha_reunion);
+      cerrarModalNuevaReunion();
       await cargarReuniones();
     } catch (err) {
       mostrarFeedbackAgenda('❌ ' + err.message, 'err');
@@ -1830,12 +2519,21 @@
     }
   }
 
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      cerrarModalNuevaReunion();
+      cerrarModalDetalleReunion();
+    }
+  });
+
   const savedToken = sessionStorage.getItem('triage_operator_token');
   if (savedToken) document.getElementById('api-token-input').value = savedToken;
+  const hoyDefaultReunion = proximoDiaHabilUI(fechaHoyChileUI());
+  semanaInicioIso = mondayOfWeekISO(hoyDefaultReunion);
   const reunionFechaInit = document.getElementById('reunion-fecha');
   if (reunionFechaInit && !reunionFechaInit.value) {
     reunionFechaInit.min = fechaHoyChileUI();
-    reunionFechaInit.value = proximoDiaHabilUI(fechaHoyChileUI());
+    reunionFechaInit.value = hoyDefaultReunion;
   }
   actualizarUISegunModalidad();
   cargarTodo();
