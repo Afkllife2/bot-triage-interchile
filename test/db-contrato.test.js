@@ -795,6 +795,11 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(creado.data.cotizacion_total).toBe(142800);
     const insSql = mockQuery.mock.calls.map(c => String(c[0])).find(q => q.includes('INSERT INTO casos_triage'));
     expect(insSql).toBeTruthy();
+    expect(insSql).toContain('cliente_nombre');
+    expect(insSql).toContain('sucursal_comuna');
+    expect(insSql).toContain('sucursal_direccion');
+    const insCall = mockQuery.mock.calls.find(c => String(c[0]).includes('INSERT INTO casos_triage'));
+    expect(insCall[1]).toEqual(expect.arrayContaining(['Hotel Apoquindo', 'Las Condes']));
     const selActivoSql = mockQuery.mock.calls.map(c => String(c[0])).find(q => q.includes('INTERVAL \'60 minutes\''));
     expect(selActivoSql).toBeUndefined();
   });

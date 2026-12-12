@@ -67,7 +67,10 @@ async function ensureSchema(client) {
       ADD COLUMN IF NOT EXISTS catalogo_verificado BOOLEAN DEFAULT FALSE,
       ADD COLUMN IF NOT EXISTS cantidad_equipos INTEGER DEFAULT 1,
       ADD COLUMN IF NOT EXISTS equipo_capacidad TEXT NULL,
-      ADD COLUMN IF NOT EXISTS subtipo_mantencion TEXT NULL;
+      ADD COLUMN IF NOT EXISTS subtipo_mantencion TEXT NULL,
+      ADD COLUMN IF NOT EXISTS cliente_nombre TEXT NULL,
+      ADD COLUMN IF NOT EXISTS sucursal_comuna TEXT NULL,
+      ADD COLUMN IF NOT EXISTS sucursal_direccion TEXT NULL;
   `);
   schemaEnsured = true;
 }
@@ -367,8 +370,11 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
             cantidad_equipos = $14,
             equipo_capacidad = COALESCE(NULLIF($15, ''), equipo_capacidad),
             subtipo_mantencion = COALESCE(NULLIF($16, 'No especificado'), subtipo_mantencion),
+            cliente_nombre = COALESCE(NULLIF($17, ''), cliente_nombre),
+            sucursal_comuna = COALESCE(NULLIF($18, ''), sucursal_comuna),
+            sucursal_direccion = COALESCE(NULLIF($19, ''), sucursal_direccion),
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = $17
+        WHERE id = $20
         RETURNING id
       `;
       const resUpdate = await client.query(updateCaso, [
@@ -388,6 +394,9 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
         cantidadEquipos,
         equipoCapacidad || '',
         subtipoMantencion || 'No especificado',
+        limpiarTextoCampo(ficha.cliente_nombre) || '',
+        limpiarTextoCampo(ficha.sucursal_comuna) || '',
+        limpiarTextoCampo(ficha.sucursal_direccion) || '',
         idExistente,
       ]);
       casoId = resUpdate.rows[0].id;
@@ -412,8 +421,11 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
           cantidad_equipos,
           equipo_capacidad,
           subtipo_mantencion,
+          cliente_nombre,
+          sucursal_comuna,
+          sucursal_direccion,
           updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, CURRENT_TIMESTAMP)
         RETURNING id
       `;
       const valuesCaso = [
@@ -434,6 +446,9 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
         cantidadEquipos,
         equipoCapacidad,
         subtipoMantencion,
+        limpiarTextoCampo(ficha.cliente_nombre) || null,
+        limpiarTextoCampo(ficha.sucursal_comuna) || null,
+        limpiarTextoCampo(ficha.sucursal_direccion) || null,
       ];
       const resCaso = await client.query(queryCaso, valuesCaso);
       casoId = resCaso.rows[0].id;
@@ -550,8 +565,11 @@ async function crearTicketManual(payload = {}) {
         cantidad_equipos,
         equipo_capacidad,
         subtipo_mantencion,
+        cliente_nombre,
+        sucursal_comuna,
+        sucursal_direccion,
         updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, NULL, FALSE, $7, 'en_proceso', $8, $9, $10, $11, $12, $13, $14, CURRENT_TIMESTAMP)
+      ) VALUES ($1, $2, $3, $4, $5, $6, NULL, FALSE, $7, 'en_proceso', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP)
       RETURNING id`,
       [
         clientId,
@@ -568,6 +586,9 @@ async function crearTicketManual(payload = {}) {
         cantidadEquipos,
         equipoCapacidad,
         subtipoMantencion,
+        nombreRaw,
+        comuna,
+        direccion,
       ]
     );
     const nuevoId = insertRes.rows[0].id;
@@ -596,10 +617,10 @@ const BASE_SELECT_TICKETS = `
     COALESCE(ct.updated_at, ct.created_at) AS updated_at,
     to_char(COALESCE(ct.updated_at, ct.created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_updated_at,
     cl.telefono,
-    cl.nombre_completo,
-    cl.nombre_completo AS cliente_nombre,
-    cl.comuna AS sucursal_comuna,
-    cl.direccion AS sucursal_direccion,
+    COALESCE(NULLIF(ct.cliente_nombre, ''), cl.nombre_completo) AS nombre_completo,
+    COALESCE(NULLIF(ct.cliente_nombre, ''), cl.nombre_completo) AS cliente_nombre,
+    COALESCE(NULLIF(ct.sucursal_comuna, ''), cl.comuna) AS sucursal_comuna,
+    COALESCE(NULLIF(ct.sucursal_direccion, ''), cl.direccion) AS sucursal_direccion,
     ct.equipo_tipo,
     ct.equipo_marca,
     ct.sintoma_observacion,
