@@ -758,12 +758,17 @@
       border-left: 3px solid var(--orange);
       color: #78350f;
     }
-    button.cal-meeting-card.st-confirmada,
-    button.cal-meeting-card.st-reagendada {
+    button.cal-meeting-card.st-confirmada {
       background: var(--green-soft);
       border: 1px solid var(--green-border);
       border-left: 3px solid var(--green);
       color: #064e3b;
+    }
+    button.cal-meeting-card.st-reagendada {
+      background: #ecfeff;
+      border: 1px solid #67e8f9;
+      border-left: 3px solid #0891b2;
+      color: #164e63;
     }
     button.cal-meeting-card.st-completada {
       background: var(--sky-soft);
@@ -779,6 +784,48 @@
     }
     button.cal-meeting-card.es-visita {
       border-left: 3px solid var(--brand);
+    }
+    button.cal-meeting-card[draggable="true"] {
+      cursor: grab;
+    }
+    button.cal-meeting-card[draggable="true"]:active {
+      cursor: grabbing;
+    }
+    button.cal-meeting-card.is-dragging {
+      opacity: 0.42;
+      transform: scale(0.97);
+      cursor: grabbing;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .agenda-section.is-dragging-any button.cal-free-btn {
+      border-color: rgba(166, 8, 60, 0.35);
+      background: rgba(240, 253, 244, 0.9);
+    }
+    button.cal-free-btn.drop-hover {
+      background: var(--brand-soft) !important;
+      border: 2px dashed var(--brand) !important;
+      color: var(--brand) !important;
+      transform: scale(1.02);
+      box-shadow: 0 4px 12px rgba(166, 8, 60, 0.22);
+    }
+    .reschedule-inline-box {
+      margin-top: 0.72rem;
+      padding: 0.65rem 0.75rem;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--brand);
+      border-radius: 10px;
+      display: none;
+    }
+    .reschedule-inline-box.open {
+      display: block;
+    }
+    .reschedule-inline-row {
+      display: flex;
+      gap: 0.42rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 0.35rem;
     }
     .visit-context-box {
       background: var(--panel);
@@ -1292,7 +1339,7 @@
     <div class="agenda-topbar">
       <div class="toolbar-left">
         <span class="section-title">Agenda Comercial de Benjamín Yáñez</span>
-        <span class="toolbar-sub">Reuniones comerciales Online o Presenciales (Lun–Vie · 09:00–12:00 / 14:00–18:00 hrs). Haz clic en cualquier bloque disponible para reservar o en una cita para gestionarla.</span>
+        <span class="toolbar-sub">Reuniones comerciales Online o Presenciales (Lun–Vie · 09:00–12:00 / 14:00–18:00 hrs). Arrastra y suelta una cita sobre otro bloque libre para moverla de día u hora, o haz clic para gestionarla.</span>
       </div>
       <div class="agenda-controls-right">
         <div class="modalidad-filter-wrap">
@@ -2218,9 +2265,11 @@
     const estadoLabel =
       r.estado === 'ingresada' ? '⏳ ingresada' :
       r.estado === 'confirmada' ? '✓ confirmada' :
+      r.estado === 'reagendada' ? '🔄 reagendada' :
       r.estado === 'completada' ? '✔ completada' : r.estado;
 
     const esVisita = Boolean(r.caso_id);
+    const puedeMover = r.estado !== 'cancelada' && r.estado !== 'completada';
     const origenLabel = esVisita
       ? `🔧 Visita Ticket #${Number(r.caso_id)}`
       : (esWa ? '📱 WhatsApp' : '🖥️ Web');
@@ -2230,17 +2279,33 @@
       : `Reunión #R-${r.id} · ${r.fecha_reunion} (${r.hora_reunion} hrs)`;
     bodyEl.innerHTML = `
       <div><strong>Cliente:</strong> ${esc(r.cliente_nombre || 'Cliente InterChile')} ${r.telefono ? `· <span style="font-family:monospace">${esc(formatearTelefonoVisual(r.telefono))}</span>` : ''}</div>
-      <div><strong>Estado:</strong> <span class="badge ${r.estado === 'confirmada' ? 'badge-normal' : r.estado === 'cancelada' ? 'badge-cancelada' : r.estado === 'completada' ? 'badge-derivado' : 'badge-ingresada'}">${esc(estadoLabel)}</span> · <strong>Origen:</strong> ${origenLabel}</div>
+      <div><strong>Estado:</strong> <span class="badge ${r.estado === 'confirmada' ? 'badge-normal' : r.estado === 'cancelada' ? 'badge-cancelada' : r.estado === 'reagendada' ? 'badge-humano' : r.estado === 'completada' ? 'badge-derivado' : 'badge-ingresada'}">${esc(estadoLabel)}</span> · <strong>Origen:</strong> ${origenLabel}</div>
       <div><strong>Modalidad:</strong> ${esPresencial ? '📍 Presencial' : '💻 Online'}</div>
       ${formatearDetalleModalidadHTML(r)}
       <div><strong>Motivo:</strong> ${esc(r.motivo || 'Evaluación comercial con Benjamín Yáñez')}</div>
+      ${puedeMover ? `
+      <div id="det-reprogramar-box" class="reschedule-inline-box">
+        <strong style="font-size:0.74rem;color:var(--brand)">📅 Mover cita a otro día u horario (sincroniza Agenda + Ticket):</strong>
+        <div class="reschedule-inline-row">
+          <input type="date" id="det-move-fecha" min="${esc(fechaHoyChileUI())}" value="${esc(r.fecha_reunion)}" onchange="actualizarSelectHorasDetalle(${Number(r.id)})" style="font-size:0.78rem;padding:0.32rem 0.48rem" />
+          <select id="det-move-hora" style="font-size:0.78rem;padding:0.32rem 0.48rem"></select>
+          <button type="button" onclick="confirmarMoverDesdeDetalle(${Number(r.id)})" style="padding:0.36rem 0.68rem;font-size:0.75rem">Guardar horario</button>
+        </div>
+        <div id="det-move-hint" style="font-size:0.69rem;color:var(--text-muted);margin-top:0.3rem"></div>
+      </div>` : ''}
     `;
+    if (puedeMover) {
+      actualizarSelectHorasDetalle(Number(r.id), r.hora_reunion);
+    }
 
     const btns = [];
     if (esVisita) {
       btns.push(`<button type="button" class="btn-secondary" onclick="verTicketDesdeAgenda(${Number(r.caso_id)})">📋 Ver Ticket #${Number(r.caso_id)}</button>`);
     }
-    if (r.estado === 'ingresada') {
+    if (puedeMover) {
+      btns.push(`<button type="button" class="btn-secondary" onclick="togglePanelReprogramarDetalle()">📅 Mover día/hora</button>`);
+    }
+    if (r.estado === 'ingresada' || r.estado === 'reagendada') {
       btns.push(`<button type="button" onclick="cerrarModalDetalleReunion();cambiarEstadoReunion(${Number(r.id)}, 'confirmada')">✓ Confirmar cita</button>`);
     }
     if (r.estado === 'confirmada' || r.estado === 'reagendada') {
@@ -2623,14 +2688,20 @@
         const ocupadoReal = ocupadosRealSet.has(key);
         if (reunion) {
           const esVisita = Boolean(reunion.caso_id);
+          const idNum = Number(reunion.id);
+          const movible = reunion.estado !== 'cancelada' && reunion.estado !== 'completada';
           const stCls = `st-${reunion.estado || 'ingresada'}${esVisita ? ' es-visita' : ''}`;
           const icoMod = reunion.modalidad === 'Presencial' ? '📍' : '💻';
           const icoOrig = esVisita ? '🔧' : (reunion.origen === 'whatsapp' ? '📱' : '🖥️');
-          const folioTag = esVisita ? `🔧 #${Number(reunion.caso_id)} ${icoMod}` : `#R-${Number(reunion.id)} ${icoMod}`;
+          const folioTag = esVisita ? `🔧 #${Number(reunion.caso_id)} ${icoMod}` : `#R-${idNum} ${icoMod}`;
           const subTag = esVisita ? `🔧 Visita Ticket #${Number(reunion.caso_id)}` : `${icoOrig} ${esc(reunion.modalidad)}`;
-          const estTxt = reunion.estado === 'confirmada' ? '✓ Conf.' : reunion.estado === 'completada' ? '✔ Lista' : reunion.estado === 'cancelada' ? '✕ Canc.' : '⏳ Ing.';
+          const estTxt = reunion.estado === 'confirmada' ? '✓ Conf.' : reunion.estado === 'reagendada' ? '🔄 Reag.' : reunion.estado === 'completada' ? '✔ Lista' : reunion.estado === 'cancelada' ? '✕ Canc.' : '⏳ Ing.';
+          const dragAttrs = movible
+            ? `draggable="true" data-reunion-id="${idNum}" ondragstart="iniciarDragCita(event, ${idNum})" ondragend="finalizarDragCita(event)"`
+            : `draggable="false" data-reunion-id="${idNum}"`;
+          const tooltipTxt = `${reunion.cliente_nombre || ''} · ${reunion.detalle_modalidad || ''}${movible ? ' (Arrastra a otro bloque libre para mover o haz clic para gestionar)' : ''}`;
           return `<td>
-            <button type="button" class="cal-meeting-card ${esc(stCls)}" onclick="abrirModalDetalleReunion(${Number(reunion.id)})" title="${esc((reunion.cliente_nombre || '') + ' · ' + (reunion.detalle_modalidad || ''))}">
+            <button type="button" class="cal-meeting-card ${esc(stCls)}" ${dragAttrs} onclick="abrirModalDetalleReunionDesdeClick(${idNum})" title="${esc(tooltipTxt)}">
               <span class="mc-top"><span>${folioTag}</span><span>${estTxt}</span></span>
               <span class="mc-name">${esc(reunion.cliente_nombre || 'Cliente InterChile')}</span>
               <span class="mc-sub">${subTag}</span>
@@ -2643,7 +2714,7 @@
         if (fecha < hoyUI) {
           return `<td><div class="cal-past-cell">Pasado</div></td>`;
         }
-        return `<td><button type="button" class="cal-free-btn" onclick="abrirModalNuevaReunion('${esc(fecha)}','${esc(hora)}')">+ ${esc(hora)}</button></td>`;
+        return `<td><button type="button" class="cal-free-btn" data-drop-fecha="${esc(fecha)}" data-drop-hora="${esc(hora)}" onclick="abrirModalNuevaReunion('${esc(fecha)}','${esc(hora)}')" ondragover="permitirDropBloque(event)" ondragenter="entrarDropBloque(event)" ondragleave="salirDropBloque(event)" ondrop="soltarCitaEnBloque(event, '${esc(fecha)}','${esc(hora)}')">+ ${esc(hora)}</button></td>`;
       }).join('');
       return `<tr><td class="hour-col">${esc(hora)}</td>${celdas}</tr>`;
     }).join('');
@@ -2708,6 +2779,7 @@
       const estadoLabel =
         r.estado === 'ingresada' ? '⏳ ingresada' :
         r.estado === 'confirmada' ? '✓ confirmada' :
+        r.estado === 'reagendada' ? '🔄 reagendada' :
         r.estado === 'completada' ? '✔ completada' : r.estado;
       const fila = document.createElement('tr');
       fila.innerHTML = `
@@ -2923,6 +2995,149 @@
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || 'Error actualizando reunión');
       mostrarToast(`✅ Agenda #R-${id} actualizada a "${nuevoEstado}"`, 'ok');
+      await Promise.all([cargarReuniones(), cargarTickets()]);
+    } catch (err) {
+      mostrarToast('❌ ' + err.message, 'err');
+    }
+  }
+
+  let draggingReunionId = null;
+  let justDraggedAt = 0;
+
+  function abrirModalDetalleReunionDesdeClick(idNum) {
+    if (Date.now() - justDraggedAt < 250) return;
+    abrirModalDetalleReunion(idNum);
+  }
+
+  function iniciarDragCita(event, idNum) {
+    const r = todasLasReuniones.find(item => Number(item.id) === Number(idNum));
+    if (!r || r.estado === 'cancelada' || r.estado === 'completada') {
+      event.preventDefault();
+      return;
+    }
+    draggingReunionId = Number(idNum);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(idNum));
+    }
+    const card = event.currentTarget;
+    const sec = document.getElementById('calendario-reuniones');
+    setTimeout(() => {
+      if (card) card.classList.add('is-dragging');
+      if (sec) sec.classList.add('is-dragging-any');
+    }, 0);
+  }
+
+  function finalizarDragCita(event) {
+    draggingReunionId = null;
+    justDraggedAt = Date.now();
+    if (event.currentTarget) event.currentTarget.classList.remove('is-dragging');
+    const sec = document.getElementById('calendario-reuniones');
+    if (sec) sec.classList.remove('is-dragging-any');
+    document.querySelectorAll('button.cal-free-btn.drop-hover').forEach(b => b.classList.remove('drop-hover'));
+  }
+
+  function permitirDropBloque(event) {
+    if (!draggingReunionId && !(event.dataTransfer && event.dataTransfer.types && event.dataTransfer.types.includes('text/plain'))) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    event.currentTarget.classList.add('drop-hover');
+  }
+
+  function entrarDropBloque(event) {
+    event.preventDefault();
+    event.currentTarget.classList.add('drop-hover');
+  }
+
+  function salirDropBloque(event) {
+    if (!event.relatedTarget || !event.currentTarget.contains(event.relatedTarget)) {
+      event.currentTarget.classList.remove('drop-hover');
+    }
+  }
+
+  async function soltarCitaEnBloque(event, nuevaFecha, nuevaHora) {
+    event.preventDefault();
+    event.currentTarget.classList.remove('drop-hover');
+    const sec = document.getElementById('calendario-reuniones');
+    if (sec) sec.classList.remove('is-dragging-any');
+    const rawId = draggingReunionId || (event.dataTransfer ? Number(event.dataTransfer.getData('text/plain')) : 0);
+    draggingReunionId = null;
+    justDraggedAt = Date.now();
+    if (!rawId) return;
+    await reprogramarReunion(rawId, nuevaFecha, nuevaHora);
+  }
+
+  function togglePanelReprogramarDetalle() {
+    const box = document.getElementById('det-reprogramar-box');
+    if (box) box.classList.toggle('open');
+  }
+
+  function actualizarSelectHorasDetalle(idNum, horaActualPreferida) {
+    const fechaInput = document.getElementById('det-move-fecha');
+    const sel = document.getElementById('det-move-hora');
+    const hint = document.getElementById('det-move-hint');
+    if (!fechaInput || !sel) return;
+    const fecha = (fechaInput.value || '').trim();
+    const r = todasLasReuniones.find(item => Number(item.id) === Number(idNum));
+    if (esFinDeSemanaUI(fecha)) {
+      sel.innerHTML = `<option value="">Fin de semana</option>`;
+      if (hint) hint.textContent = '⚠️ Benjamín atiende de lunes a viernes. Selecciona un día hábil.';
+      return;
+    }
+    const ocupadosOtros = new Set(
+      todasLasReuniones
+        .filter(item => item.fecha_reunion === fecha && item.estado !== 'cancelada' && Number(item.id) !== Number(idNum))
+        .map(item => item.hora_reunion)
+    );
+    const libres = BLOQUES_POR_DEFECTO.filter(h => !ocupadosOtros.has(h));
+    if (!libres.length) {
+      sel.innerHTML = `<option value="">Sin cupos</option>`;
+      if (hint) hint.textContent = `⚠️ Todos los bloques de ${fecha} están ocupados.`;
+      return;
+    }
+    const prefer = horaActualPreferida || (r && r.fecha_reunion === fecha ? r.hora_reunion : libres[0]);
+    sel.innerHTML = libres.map(h => `<option value="${esc(h)}"${h === prefer ? ' selected' : ''}>${esc(h)} hrs</option>`).join('');
+    if (hint) hint.textContent = `${libres.length} bloque(s) disponible(s) el ${fecha}.`;
+  }
+
+  async function confirmarMoverDesdeDetalle(idNum) {
+    const fecha = (document.getElementById('det-move-fecha')?.value || '').trim();
+    const hora = (document.getElementById('det-move-hora')?.value || '').trim();
+    if (!fecha || !hora) {
+      mostrarToast('⚠️ Elige un día hábil y un horario disponible.', 'err');
+      return;
+    }
+    await reprogramarReunion(idNum, fecha, hora);
+  }
+
+  async function reprogramarReunion(idNum, nuevaFecha, nuevaHora) {
+    const actual = todasLasReuniones.find(item => Number(item.id) === Number(idNum));
+    if (actual && actual.fecha_reunion === nuevaFecha && actual.hora_reunion === nuevaHora) {
+      mostrarToast(`ℹ️ La cita #R-${idNum} ya está en ${formatDiaCorto(nuevaFecha)} ${nuevaHora} hrs.`, 'ok');
+      return;
+    }
+    if (esFinDeSemanaUI(nuevaFecha)) {
+      mostrarToast('⚠️ Solo puedes mover citas a días hábiles (Lun–Vie).', 'err');
+      return;
+    }
+    try {
+      const res = await fetch(`/api/reuniones/${idNum}`, {
+        method: 'PATCH',
+        headers: headersAutenticados(),
+        body: JSON.stringify({ fecha_reunion: nuevaFecha, hora_reunion: nuevaHora }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        mostrarToast(`⚠️ ${json.error || 'No se pudo mover la cita al horario elegido'}`, 'err');
+        await cargarReuniones();
+        return;
+      }
+      const actualizado = json.data || {};
+      const esVisita = Boolean(actualizado.caso_id);
+      const etiqueta = esVisita ? `Visita Ticket #${actualizado.caso_id}` : `Reunión #R-${idNum}`;
+      mostrarToast(`✅ ${etiqueta} movida a ${formatDiaCorto(nuevaFecha)} ${nuevaHora} hrs`, 'ok');
+      semanaInicioIso = mondayOfWeekISO(nuevaFecha);
+      cerrarModalDetalleReunion();
       await Promise.all([cargarReuniones(), cargarTickets()]);
     } catch (err) {
       mostrarToast('❌ ' + err.message, 'err');

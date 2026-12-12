@@ -531,6 +531,21 @@ describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones +
     expect(patchOk.status).toBe(200);
     expect(patchOk.body.data.estado).toBe('cancelada');
 
+    db.actualizarEstadoReunion.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      codigo: 'HORARIO_OCUPADO',
+      message: 'El bloque ya está ocupado',
+      sugerencias: ['11:00', '14:00'],
+    });
+    const patch409 = await request(app)
+      .patch('/api/reuniones/1')
+      .set('Authorization', AUTH_HEADER)
+      .send({ fecha_reunion: '2026-12-24', hora_reunion: '10:00' });
+    expect(patch409.status).toBe(409);
+    expect(patch409.body.codigo).toBe('HORARIO_OCUPADO');
+    expect(patch409.body.sugerencias).toEqual(['11:00', '14:00']);
+
     db.actualizarEstadoReunion.mockResolvedValueOnce({ ok: false, status: 404, message: 'No encontrada' });
     const patch404 = await request(app)
       .patch('/api/reuniones/999')
@@ -546,7 +561,12 @@ describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones +
     expect(patch500.status).toBe(500);
   });
 
-  test('CA-2 + CA-4 UI Dashboard: GET /dashboard incluye el widget de calendario, grilla horaria y tabla sincronizada sin tokens embebidos', async () => {
+  test('fechaHoraChileAIsoUTC convierte fecha y bloque Chile a timestamp ISO UTC exacto', () => {
+    expect(agenda.fechaHoraChileAIsoUTC('2026-12-24', '15:00')).toBe('2026-12-24T18:00:00.000Z');
+    expect(agenda.fechaHoraChileAIsoUTC('2026-06-15', '15:00')).toMatch(/^2026-06-15T\d{2}:00:00\.000Z$/);
+  });
+
+  test('CA-2 + CA-4 UI Dashboard: GET /dashboard incluye el widget de calendario, Drag & Drop, grilla horaria y tabla sincronizada sin tokens embebidos', async () => {
     const res = await request(app).get('/dashboard');
     expect(res.status).toBe(200);
     expect(res.text).toContain('id="calendario-reuniones"');
@@ -565,6 +585,9 @@ describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones +
     expect(res.text).toContain('/api/reuniones');
     expect(res.text).toContain('crearReservaDashboard');
     expect(res.text).toContain('cambiarEstadoReunion');
+    expect(res.text).toContain('iniciarDragCita');
+    expect(res.text).toContain('soltarCitaEnBloque');
+    expect(res.text).toContain('reprogramarReunion');
     expect(res.text).toContain('badge-ingresada');
     expect(res.text).toContain('Confirmar');
     expect(res.text).not.toContain(process.env.TRIAGE_API_TOKEN);

@@ -6,6 +6,7 @@ const {
   ESTADOS_REUNION_VALIDOS,
   fechaHoyChile,
   timestampAFechaHoraChile,
+  fechaHoraChileAIsoUTC,
   normalizarFechaReunion,
   normalizarHoraReunion,
   normalizarModalidad,
@@ -1076,15 +1077,26 @@ async function crearReservaReunion(payload = {}) {
 }
 
 /**
- * Actualiza el estado de una reunión (confirmada, reagendada, cancelada, completada).
+ * Actualiza el estado y/o reprograma la fecha/hora de una reunión con Benjamín (Drag & Drop o modal),
+ * validando horario hábil, topones (HTTP 409) y sincronizando visitas de Tickets vinculadas (`caso_id`).
  */
-async function actualizarEstadoReunion(id, { estado } = {}) {
+async function actualizarEstadoReunion(id, { estado, fecha_reunion, hora_reunion } = {}) {
   const numId = Number(id);
   if (!Number.isInteger(numId) || numId <= 0) {
     return { ok: false, error: 'invalid_id', status: 400, message: 'ID de reunión inválido' };
   }
-  const estadoNorm = typeof estado === 'string' ? estado.trim().toLowerCase() : '';
-  if (!ESTADOS_REUNION_VALIDOS.has(estadoNorm)) {
+
+  const quiereReprogramar = fecha_reunion !== undefined || hora_reunion !== undefined;
+  const estadoNorm = typeof estado === 'string' && estado.trim() ? estado.trim().toLowerCase() : '';
+  if (estadoNorm && !ESTADOS_REUNION_VALIDOS.has(estadoNorm)) {
+    return {
+      ok: false,
+      error: 'invalid_estado',
+      status: 400,
+      message: `Estado inválido. Valores permitidos: ${[...ESTADOS_REUNION_VALIDOS].join(', ')}`,
+    };
+  }
+  if (!quiereReprogramar && !estadoNorm) {
     return {
       ok: false,
       error: 'invalid_estado',
@@ -1097,36 +1109,141 @@ async function actualizarEstadoReunion(id, { estado } = {}) {
   try {
     client = await pool.connect();
     await ensureReunionesSchema(client);
+
+    if (!quiereReprogramar) {
+      const updRes = await client.query(
+        `UPDATE public.reuniones
+         SET estado = $1, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2
+         RETURNING id, cliente_id, caso_id, cliente_nombre, telefono,
+                   TO_CHAR(fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
+                   hora_reunion, modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at`,
+        [estadoNorm, numId]
+      );
+      if (updRes.rows.length === 0) {
+        return { ok: false, error: 'not_found', status: 404, message: 'Reunión no encontrada' };
+      }
+      const updatedRow = updRes.rows[0];
+      if (updatedRow.caso_id && estadoNorm === 'completada') {
+        await client.query(
+          `UPDATE public.casos_triage
+           SET estado = 'resuelto', updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1`,
+          [updatedRow.caso_id]
+        );
+      } else if (updatedRow.caso_id && estadoNorm === 'cancelada') {
+        await client.query(
+          `UPDATE public.casos_triage
+           SET estado = 'en_proceso', fecha_visita = NULL, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1 AND estado = 'agendado'`,
+          [updatedRow.caso_id]
+        );
+      }
+      return { ok: true, status: 200, data: normalizarReunionRow(updatedRow) };
+    }
+
+    // Modo Reprogramación (Drag & Drop o Selector): valida día hábil + topón con bloqueo FOR UPDATE
+    await client.query('BEGIN');
+    const curRes = await client.query(
+      `SELECT id, cliente_id, caso_id, cliente_nombre, telefono,
+              TO_CHAR(fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
+              hora_reunion, modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at
+       FROM public.reuniones
+       WHERE id = $1
+       FOR UPDATE`,
+      [numId]
+    );
+    if (curRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return { ok: false, error: 'not_found', status: 404, message: 'Reunión no encontrada' };
+    }
+    const actual = curRes.rows[0];
+    if (actual.estado === 'cancelada' || actual.estado === 'completada') {
+      await client.query('ROLLBACK');
+      return {
+        ok: false,
+        error: 'estado_no_movible',
+        status: 400,
+        message: `No se puede reprogramar una cita en estado "${actual.estado}"`,
+      };
+    }
+
+    const fechaObjetivo = fecha_reunion !== undefined ? String(fecha_reunion) : actual.fecha_reunion;
+    const horaObjetivo = hora_reunion !== undefined ? String(hora_reunion) : actual.hora_reunion;
+    const regla = validarReglaHorarioBenjamin({ fecha: fechaObjetivo, hora: horaObjetivo });
+    if (!regla.ok) {
+      await client.query('ROLLBACK');
+      return regla;
+    }
+
+    const fechaNorm = regla.fecha;
+    const horaNorm = regla.hora;
+    if (actual.fecha_reunion === fechaNorm && actual.hora_reunion === horaNorm && !estadoNorm) {
+      await client.query('COMMIT');
+      return { ok: true, status: 200, data: normalizarReunionRow(actual) };
+    }
+
+    const ocupRes = await client.query(
+      `SELECT hora_reunion
+       FROM public.reuniones
+       WHERE fecha_reunion = $1::date AND estado <> 'cancelada' AND id <> $2
+       FOR UPDATE`,
+      [fechaNorm, numId]
+    );
+    const ocupadas = (ocupRes.rows || []).map((r) => r.hora_reunion);
+    if (ocupadas.includes(horaNorm)) {
+      await client.query('ROLLBACK');
+      return {
+        ok: false,
+        error: 'horario_ocupado',
+        codigo: 'HORARIO_OCUPADO',
+        status: 409,
+        message: `El bloque ${fechaNorm} a las ${horaNorm} hrs ya está ocupado con Benjamín`,
+        sugerencias: sugerirHorariosCercanos(horaNorm, ocupadas, 3),
+      };
+    }
+
+    const estadoFinal = estadoNorm || 'reagendada';
     const updRes = await client.query(
       `UPDATE public.reuniones
-       SET estado = $1, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2
+       SET fecha_reunion = $1::date,
+           hora_reunion = $2,
+           estado = $3,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $4
        RETURNING id, cliente_id, caso_id, cliente_nombre, telefono,
                  TO_CHAR(fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
                  hora_reunion, modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at`,
-      [estadoNorm, numId]
+      [fechaNorm, horaNorm, estadoFinal, numId]
     );
-    if (updRes.rows.length === 0) {
-      return { ok: false, error: 'not_found', status: 404, message: 'Reunión no encontrada' };
-    }
     const updatedRow = updRes.rows[0];
-    if (updatedRow.caso_id && estadoNorm === 'completada') {
+
+    if (updatedRow.caso_id) {
+      const nuevaFechaVisitaIso = fechaHoraChileAIsoUTC(fechaNorm, horaNorm);
       await client.query(
         `UPDATE public.casos_triage
-         SET estado = 'resuelto', updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1`,
-        [updatedRow.caso_id]
-      );
-    } else if (updatedRow.caso_id && estadoNorm === 'cancelada') {
-      await client.query(
-        `UPDATE public.casos_triage
-         SET estado = 'en_proceso', fecha_visita = NULL, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1 AND estado = 'agendado'`,
-        [updatedRow.caso_id]
+         SET fecha_visita = $1::timestamptz,
+             estado = 'agendado',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2`,
+        [nuevaFechaVisitaIso, updatedRow.caso_id]
       );
     }
+
+    await client.query('COMMIT');
+    console.log(`🔄 Cita #R-${numId} movida a ${fechaNorm} ${horaNorm} (${estadoFinal})`);
     return { ok: true, status: 200, data: normalizarReunionRow(updatedRow) };
   } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    if (error && error.code === '23505') {
+      return {
+        ok: false,
+        error: 'horario_ocupado',
+        codigo: 'HORARIO_OCUPADO',
+        status: 409,
+        message: 'Ese bloque horario acaba de ser tomado con Benjamín',
+      };
+    }
     logError('db.actualizarEstadoReunion', error);
     throw error;
   } finally {
