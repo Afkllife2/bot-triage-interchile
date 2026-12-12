@@ -452,4 +452,15 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     mockQuery.mockResolvedValueOnce({ rowCount: 0 });
     expect(await db.registrarMensajeWebhookSiNuevo('wamid.1:abcd', { wamid: 'wamid.1', telefono: '56912340000' })).toBe(false);
   });
+
+  test('normalizarTelefonoStorage unifica números chilenos (+569 / 9 dígitos / dobles espacios) e internacionales E.164', () => {
+    expect(db.normalizarTelefonoStorage(null)).toBeNull();
+    expect(db.normalizarTelefonoStorage('  ')).toBeNull();
+    expect(db.normalizarTelefonoStorage('569  64361272')).toBe('56964361272');
+    expect(db.normalizarTelefonoStorage('+56 9 6436 1272')).toBe('56964361272');
+    expect(db.normalizarTelefonoStorage('9 6436 1272')).toBe('56964361272');
+    expect(db.normalizarTelefonoStorage('09 6436 1272')).toBe('56964361272');
+    expect(db.normalizarTelefonoStorage('64361272')).toBe('56964361272');
+    expect(db.normalizarTelefonoStorage('+54 9 11 2345 6789')).toBe('5491123456789');
+  });
 });

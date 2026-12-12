@@ -923,6 +923,22 @@
       justify-content: space-between;
       gap: 0.45rem;
     }
+    .phone-input-group {
+      display: flex;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .phone-cc-select {
+      width: 96px;
+      flex-shrink: 0;
+      padding-left: 0.45rem;
+      padding-right: 0.35rem;
+    }
+    .phone-hint {
+      font-size: 0.67rem;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
     button.btn-chip-inline {
       background: var(--brand-soft);
       color: var(--brand);
@@ -1381,7 +1397,14 @@
         </div>
         <div class="agenda-field">
           <label for="reunion-telefono">Teléfono (opcional)</label>
-          <input type="text" id="reunion-telefono" class="agenda-input" placeholder="Ej: 56912345678" />
+          <div class="phone-input-group">
+            <select id="reunion-pais-codigo" class="agenda-input phone-cc-select" aria-label="Código de país" onchange="actualizarPlaceholderTelefono()">
+              <option value="56" selected>🇨🇱 +56</option>
+              <option value="otro">🌐 Otro</option>
+            </select>
+            <input type="tel" id="reunion-telefono" class="agenda-input" placeholder="Ej: 9 6436 1272" oninput="actualizarPreviewTelefono()" />
+          </div>
+          <span id="reunion-tel-preview" class="phone-hint">Estándar E.164: +56 9 XXXX XXXX (o escribe +código)</span>
         </div>
       </div>
 
@@ -1504,6 +1527,99 @@
   function formatearCLP(monto) {
     if (typeof monto !== 'number') return '<span style="color:var(--text-muted)">Por evaluar</span>';
     return '$' + monto.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' CLP';
+  }
+
+  function normalizarTelefonoEnvio(rawInput, prefijo = '56') {
+    const raw = String(rawInput || '').trim();
+    if (!raw) return { ok: true, value: null };
+    const tienePrefijoInternacional = raw.startsWith('+') || raw.startsWith('00');
+    let digits = (raw.startsWith('00') ? raw.slice(2) : raw).replace(/\D/g, '');
+    if (!digits) {
+      return { ok: false, error: 'Ingresa un número de teléfono válido (solo dígitos) o déjalo vacío.' };
+    }
+    if (prefijo === 'otro' || tienePrefijoInternacional) {
+      if (digits.startsWith('5609') && digits.length === 12) {
+        digits = '569' + digits.slice(4);
+      }
+      if (digits.length < 8 || digits.length > 15) {
+        return { ok: false, error: 'Teléfono internacional inválido (usa código de país + número, entre 8 y 15 dígitos).' };
+      }
+      return { ok: true, value: digits };
+    }
+    if (digits.length === 10 && digits.startsWith('09')) {
+      digits = '56' + digits.slice(1);
+    } else if (digits.length === 8) {
+      digits = '569' + digits;
+    } else if (digits.length === 9 && /^[2-9]/.test(digits)) {
+      digits = '56' + digits;
+    } else if (digits.length === 12 && digits.startsWith('5609')) {
+      digits = '569' + digits.slice(4);
+    }
+    if (digits.length < 8 || digits.length > 15) {
+      return { ok: false, error: 'Para Chile ingresa 9 dígitos (ej: 9 6436 1272) o incluye +código de país.' };
+    }
+    return { ok: true, value: digits };
+  }
+
+  function formatearTelefonoVisual(raw) {
+    if (!raw) return '—';
+    const d = String(raw).replace(/\D/g, '');
+    if (!d) return String(raw).trim() || '—';
+    if (d.length === 11 && d.startsWith('569')) {
+      return `+56 9 ${d.slice(3, 7)} ${d.slice(7)}`;
+    }
+    if (d.length === 11 && d.startsWith('56')) {
+      return `+56 ${d.slice(2, 3)} ${d.slice(3, 7)} ${d.slice(7)}`;
+    }
+    if (d.length === 9 && d.startsWith('9')) {
+      return `+56 9 ${d.slice(1, 5)} ${d.slice(5)}`;
+    }
+    if (d.length === 11 && d.startsWith('1')) {
+      return `+1 ${d.slice(1, 4)} ${d.slice(4, 7)} ${d.slice(7)}`;
+    }
+    const cc3 = ['598', '595', '593', '591'];
+    const cc2 = ['54', '51', '57', '52', '55', '58', '34'];
+    const ccMatch = cc3.find(c => d.startsWith(c) && d.length > 9) || cc2.find(c => d.startsWith(c) && d.length >= 10);
+    if (ccMatch) {
+      const rest = d.slice(ccMatch.length);
+      if (ccMatch === '54' && rest.startsWith('9') && rest.length >= 9) {
+        return `+54 9 ${rest.slice(1).replace(/(\d{4})(?=\d)/g, '$1 ')}`;
+      }
+      return `+${ccMatch} ${rest.replace(/(\d{3})(?=\d{3,})/g, '$1 ')}`;
+    }
+    return `+${d}`;
+  }
+
+  function actualizarPlaceholderTelefono() {
+    const sel = document.getElementById('reunion-pais-codigo');
+    const inp = document.getElementById('reunion-telefono');
+    if (!inp) return;
+    const esOtro = sel?.value === 'otro';
+    inp.placeholder = esOtro ? 'Ej: +54 9 11 2345 6789' : 'Ej: 9 6436 1272';
+    actualizarPreviewTelefono();
+  }
+
+  function actualizarPreviewTelefono() {
+    const prevEl = document.getElementById('reunion-tel-preview');
+    const inp = document.getElementById('reunion-telefono');
+    const sel = document.getElementById('reunion-pais-codigo');
+    if (!prevEl || !inp) return;
+    const val = inp.value.trim();
+    if (!val) {
+      prevEl.textContent = sel?.value === 'otro'
+        ? 'Incluye +código de país (ej: +54, +51, +34 · máx. 15 dígitos)'
+        : 'Estándar E.164: +56 9 XXXX XXXX (o escribe +código)';
+      prevEl.style.color = 'var(--text-muted)';
+      return;
+    }
+    const norm = normalizarTelefonoEnvio(val, sel?.value || '56');
+    if (norm.ok && norm.value) {
+      prevEl.textContent = `Se guardará como: ${formatearTelefonoVisual(norm.value)} (${norm.value})`;
+      prevEl.style.color = 'var(--green)';
+    } else {
+      prevEl.textContent = norm.error || 'Número incompleto';
+      prevEl.style.color = 'var(--red)';
+    }
   }
 
   function toggleInputFechaVisita(id) {
@@ -1780,7 +1896,7 @@
       const stMeta = badgeEstadoMapa[t.estado] || { cls: 'badge-derivado', lbl: esc(t.estado || '—') };
 
       const nombre = esc(t.cliente_nombre || t.nombre_completo || 'Sin nombre');
-      const tel = esc(t.telefono || '—');
+      const tel = esc(formatearTelefonoVisual(t.telefono));
       const ubicacion = esc([t.sucursal_comuna, t.sucursal_direccion].filter(Boolean).join(' · ') || 'Por confirmar');
       const equipo = esc([t.motivo_principal, t.equipo_tipo, t.equipo_marca].filter(Boolean).join(' · ') || '—');
       const sintoma = esc(t.sintoma_observacion || '');
@@ -2008,6 +2124,7 @@
       seleccionarBloqueHorario('');
     }
     actualizarSlotsModalDesdeMemoria(targetFecha);
+    actualizarPreviewTelefono();
     modal?.classList.add('open');
     document.getElementById('reunion-cliente')?.focus();
   }
@@ -2056,7 +2173,7 @@
 
     titleEl.textContent = `Reunión #R-${r.id} · ${r.fecha_reunion} (${r.hora_reunion} hrs)`;
     bodyEl.innerHTML = `
-      <div><strong>Cliente:</strong> ${esc(r.cliente_nombre || 'Cliente InterChile')} ${r.telefono ? `· <span style="font-family:monospace">${esc(r.telefono)}</span>` : ''}</div>
+      <div><strong>Cliente:</strong> ${esc(r.cliente_nombre || 'Cliente InterChile')} ${r.telefono ? `· <span style="font-family:monospace">${esc(formatearTelefonoVisual(r.telefono))}</span>` : ''}</div>
       <div><strong>Estado:</strong> <span class="badge ${r.estado === 'confirmada' ? 'badge-normal' : r.estado === 'cancelada' ? 'badge-cancelada' : r.estado === 'completada' ? 'badge-derivado' : 'badge-ingresada'}">${esc(estadoLabel)}</span> · <strong>Origen:</strong> ${esWa ? '📱 WhatsApp' : '🖥️ Web'}</div>
       <div><strong>Modalidad:</strong> ${esPresencial ? '📍 Presencial' : '💻 Online'}</div>
       ${formatearDetalleModalidadHTML(r)}
@@ -2320,7 +2437,7 @@
         </td>
         <td>
           <strong>${esc(r.cliente_nombre || 'Cliente InterChile')}</strong><br/>
-          <span style="font-family:monospace;font-size:0.72rem;color:var(--text-muted)">${esc(r.telefono || '—')}</span>
+          <span style="font-family:monospace;font-size:0.72rem;color:var(--text-muted)">${esc(formatearTelefonoVisual(r.telefono))}</span>
         </td>
         <td>
           <span class="badge ${esPresencial ? 'badge-mod-presencial' : 'badge-mod-online'}">${esPresencial ? '📍 Presencial' : '💻 Online'}</span>
@@ -2429,7 +2546,8 @@
     const modalidad = document.getElementById('reunion-modalidad')?.value || 'Online';
     const detalleInput = (document.getElementById('reunion-detalle-modalidad')?.value || '').trim();
     const cliente_nombre = (document.getElementById('reunion-cliente')?.value || '').trim();
-    const telefono = (document.getElementById('reunion-telefono')?.value || '').trim();
+    const telRaw = (document.getElementById('reunion-telefono')?.value || '').trim();
+    const prefijoTel = document.getElementById('reunion-pais-codigo')?.value || '56';
     const motivo = (document.getElementById('reunion-motivo')?.value || '').trim();
 
     if (esFinDeSemanaUI(fecha)) {
@@ -2444,6 +2562,14 @@
       mostrarFeedbackAgenda('Ingresa el nombre del cliente o empresa para agendar.', 'err');
       return;
     }
+
+    const telNorm = normalizarTelefonoEnvio(telRaw, prefijoTel);
+    if (!telNorm.ok) {
+      mostrarFeedbackAgenda('⚠️ ' + telNorm.error, 'err');
+      document.getElementById('reunion-telefono')?.focus();
+      return;
+    }
+    const telefono = telNorm.value;
 
     let detalle_modalidad = detalleInput;
     if (modalidad === 'Presencial') {
@@ -2490,6 +2616,7 @@
       mostrarToast(`✅ Reunión #R-${r.id} ${r.modalidad} ingresada (${r.fecha_reunion} ${r.hora_reunion} · ${detalleTxt})`, 'ok');
       document.getElementById('reunion-cliente').value = '';
       document.getElementById('reunion-telefono').value = '';
+      actualizarPreviewTelefono();
       document.getElementById('reunion-motivo').value = '';
       document.getElementById('reunion-detalle-modalidad').value = '';
       actualizarUISegunModalidad();

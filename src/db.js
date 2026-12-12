@@ -791,12 +791,34 @@ async function listarReuniones({ fecha, incluirCanceladas = false, todos = false
   }
 }
 
+function normalizarTelefonoStorage(raw) {
+  if (raw === undefined || raw === null) return null;
+  const str = String(raw).trim();
+  if (!str) return null;
+  const tieneMas = str.startsWith('+') || str.startsWith('00');
+  const digits = (str.startsWith('00') ? str.slice(2) : str).replace(/\D/g, '');
+  if (!digits) return str;
+  if (!tieneMas && digits.length === 10 && digits.startsWith('09')) {
+    return '56' + digits.slice(1);
+  }
+  if (!tieneMas && digits.length === 8) {
+    return '569' + digits;
+  }
+  if (!tieneMas && digits.length === 9 && /^[2-9]/.test(digits)) {
+    return '56' + digits;
+  }
+  if (digits.length === 12 && digits.startsWith('5609')) {
+    return '569' + digits.slice(4);
+  }
+  return digits;
+}
+
 /**
  * Crea una reserva de reunión con Benjamín Yáñez validando atómicamente topones (HTTP 409) y vinculando cliente (CA-1..CA-3).
  */
 async function crearReservaReunion(payload = {}) {
   const nombreRaw = typeof payload.cliente_nombre === 'string' ? payload.cliente_nombre.trim() : '';
-  const telefonoRaw = payload.telefono ? String(payload.telefono).trim() : null;
+  const telefonoRaw = normalizarTelefonoStorage(payload.telefono);
   const modStrict = payload.modalidad !== undefined && payload.modalidad !== '';
   const modalidadNorm = normalizarModalidad(payload.modalidad, { estricto: modStrict, defecto: 'Online' });
   const motivoNorm = (typeof payload.motivo === 'string' && payload.motivo.trim())
@@ -1130,6 +1152,7 @@ module.exports = {
   crearReservaReunion,
   actualizarEstadoReunion,
   normalizarReunionRow,
+  normalizarTelefonoStorage,
   encodeCursor,
   decodeCursor,
   ESTADOS_VALIDOS,
