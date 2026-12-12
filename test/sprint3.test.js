@@ -600,6 +600,10 @@ describe('[INT-HU-19] (AAI-90) & KRON2-152 — Seguridad Bearer, Paginación Cur
     expect(dashRes.text).toContain('/assets/logo-interchile.png');
     expect(dashRes.text).toContain('id="visita-fecha"');
     expect(dashRes.text).toContain('id="visita-slots"');
+    expect(dashRes.text).toContain('id="flt-activos"');
+    expect(dashRes.text).toContain('id="modal-detalle-ticket"');
+    expect(dashRes.text).toContain('cambiarEstadoTicketRapido');
+    expect(dashRes.text).toContain('irAgendaDesdeTicket');
     expect(dashRes.text).toContain('descargarPdfTicket');
     expect(dashRes.text).not.toContain('triage_bearer_token_exclusivo_sprint3');
   });

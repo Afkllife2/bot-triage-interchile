@@ -543,6 +543,114 @@
       gap: 0.5rem;
       flex-wrap: wrap;
     }
+    tr.ticket-row {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    tr.ticket-row:hover td {
+      background: rgba(166, 8, 60, 0.035);
+    }
+    tr.ticket-row.is-resolved td {
+      opacity: 0.74;
+      background: #fafafa;
+    }
+    .ticket-folio-num {
+      font-weight: 800;
+      font-size: 0.84rem;
+      color: var(--ink);
+    }
+    .ticket-subline {
+      font-size: 0.71rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+    a.wa-quick-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      margin-top: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.71rem;
+      font-weight: 600;
+      color: #065f46;
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+      border-radius: 9999px;
+      padding: 0.12rem 0.48rem;
+      text-decoration: none;
+    }
+    a.wa-quick-link:hover {
+      background: #dcfce7;
+      border-color: var(--green);
+    }
+    .service-head {
+      display: flex;
+      align-items: center;
+      gap: 0.42rem;
+      flex-wrap: wrap;
+    }
+    .price-pill {
+      display: inline-flex;
+      align-items: center;
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid var(--green-border);
+      border-radius: 9999px;
+      padding: 0.1rem 0.52rem;
+      font-size: 0.69rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .price-pill.pending {
+      background: var(--panel);
+      color: var(--text-muted);
+      border-color: var(--line);
+      font-weight: 600;
+    }
+    button.visit-jump-pill {
+      margin-top: 4px;
+      background: var(--sky-soft);
+      color: var(--sky-ink);
+      border: 1px solid var(--sky-border);
+      border-radius: 9999px;
+      padding: 0.14rem 0.56rem;
+      font-size: 0.69rem;
+      font-weight: 700;
+      box-shadow: none;
+    }
+    button.visit-jump-pill:hover {
+      background: var(--sky-ink);
+      color: #ffffff;
+      border-color: var(--sky-ink);
+      box-shadow: none;
+    }
+    .ticket-actions-wrap {
+      display: flex;
+      gap: 0.34rem;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    button.btn-success-soft {
+      background: var(--green-soft);
+      color: #065f46;
+      border: 1px solid var(--green-border);
+      box-shadow: none;
+    }
+    button.btn-success-soft:hover {
+      background: #15803d;
+      color: #ffffff;
+      border-color: #15803d;
+      box-shadow: none;
+    }
+    @keyframes calFlashPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(166, 8, 60, 0); transform: scale(1); }
+      30%, 70% { box-shadow: 0 0 0 4px rgba(166, 8, 60, 0.45); transform: scale(1.03); }
+    }
+    button.cal-meeting-card.cal-flash {
+      animation: calFlashPulse 1.6s ease;
+    }
 
     .empty-state, #loading {
       padding: 2.5rem 1.5rem;
@@ -1212,7 +1320,7 @@
 
   <!-- 4 KPIs de Negocio compactos -->
   <div class="stats-grid" aria-label="Indicadores de gestión comercial">
-    <div class="stat-card total" data-action="tickets" onclick="cambiarVistaPrincipal('tickets'); filtrar('todos', document.querySelector('.filter-btn'));">
+    <div class="stat-card total" data-action="tickets" onclick="cambiarVistaPrincipal('tickets'); filtrar('todos', document.getElementById('flt-todos'));">
       <div class="stat-top">
         <span class="stat-label">Solicitudes</span>
         <span class="stat-num">01</span>
@@ -1295,19 +1403,19 @@
   <section id="seccion-tickets" class="view-section active" aria-label="Bandeja de Casos">
     <div class="toolbar">
       <div class="toolbar-left">
-        <span class="section-title">Tickets WhatsApp y Visitas Técnicas</span>
-        <span class="toolbar-sub">Solicitudes pre-calificadas, cotizaciones PDF referenciales (D01–E02 / Opción A) y coordinación de terreno</span>
+        <span class="section-title">Bandeja Operativa de Tickets</span>
+        <span class="toolbar-sub">Prioriza urgentes y pendientes primero · Agenda con Benjamín o cierra en 1 clic (haz clic en cualquier fila para ver detalle completo)</span>
       </div>
       <div class="toolbar-right">
         <input id="ticket-search" type="search" class="search-input" placeholder="🔍 Buscar cliente, comuna o #folio..." oninput="aplicarFiltroActual()" />
         <div class="filters">
-          <button class="filter-btn active" onclick="filtrar('todos', this)">Todos</button>
-          <button class="filter-btn" onclick="filtrar('en_proceso', this)">⏳ En proceso</button>
-          <button class="filter-btn" onclick="filtrar('derivado', this)">👤 Derivados</button>
+          <button id="flt-activos" class="filter-btn active" onclick="filtrar('activos', this)">🔥 Por atender</button>
+          <button id="flt-en-proceso" class="filter-btn" onclick="filtrar('en_proceso', this)">⏳ En proceso</button>
           <button id="flt-alta" class="filter-btn" onclick="filtrar('alta', this)">🔴 Urgentes</button>
           <button id="flt-humano" class="filter-btn" onclick="filtrar('humano', this)">🟡 Evaluar</button>
-          <button class="filter-btn" onclick="filtrar('agendado', this)">📅 Visita agendada</button>
-          <button class="filter-btn" onclick="filtrar('resuelto', this)">✅ Resueltos</button>
+          <button id="flt-agendado" class="filter-btn" onclick="filtrar('agendado', this)">📅 Agendados</button>
+          <button id="flt-resuelto" class="filter-btn" onclick="filtrar('resuelto', this)">✅ Resueltos</button>
+          <button id="flt-todos" class="filter-btn" onclick="filtrar('todos', this)">Todos</button>
         </div>
       </div>
     </div>
@@ -1317,19 +1425,17 @@
       <table id="tabla" style="display:none">
         <thead>
           <tr>
-            <th># / Fecha</th>
-            <th>Cliente y Comuna</th>
-            <th>Equipo y Motivo</th>
-            <th>Estimación (Ref. no oficial)</th>
-            <th>Prioridad</th>
-            <th>Estado y Visita Técnica</th>
-            <th>PDF</th>
+            <th style="width:148px">Folio y Estado</th>
+            <th style="width:235px">Cliente y Contacto</th>
+            <th>Solicitud y Estimación</th>
+            <th style="text-align:right;width:305px">Acciones rápidas</th>
           </tr>
         </thead>
         <tbody id="tbody"></tbody>
       </table>
       <div id="empty" class="empty-state" style="display:none">
         <p id="empty-text">No hay tickets para mostrar.</p>
+        <div id="empty-extra" style="margin-top:0.65rem"></div>
       </div>
     </div>
   </section>
@@ -1519,6 +1625,18 @@
     </div>
   </div>
 
+  <!-- MODAL: DETALLE Y GESTIÓN COMPLETA DE TICKET -->
+  <div id="modal-detalle-ticket" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-tk-title" onclick="if(event.target===this)cerrarModalDetalleTicket()">
+    <div class="modal-dialog">
+      <div class="agenda-card-header">
+        <span id="modal-tk-title" class="agenda-card-title">Detalle de Ticket</span>
+        <button type="button" class="btn-secondary btn-row" onclick="cerrarModalDetalleTicket()" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="modal-tk-body" class="detail-box"></div>
+      <div id="modal-tk-actions" class="detail-actions"></div>
+    </div>
+  </div>
+
   <!-- MODAL: DETALLE Y GESTIÓN DE REUNIÓN EXISTENTE -->
   <div id="modal-detalle-reunion" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-det-title" onclick="if(event.target===this)cerrarModalDetalleReunion()">
     <div class="modal-dialog">
@@ -1541,7 +1659,7 @@
 
 <script>
   let todosLosTickets = [];
-  let filtroActual = 'todos';
+  let filtroActual = 'activos';
 
   function cambiarVistaPrincipal(vista) {
     const esAgenda = vista === 'agenda';
@@ -1822,18 +1940,33 @@
 
   function actualizarEstadisticas(tickets) {
     const total = tickets.length;
-    const alta = tickets.filter(t => (t.prioridad_sugerida || '').toLowerCase().includes('alta')).length;
-    const humano = tickets.filter(t => t.requiere_humano).length;
-    const pendientes = tickets.filter(t => t.estado === 'en_proceso' || t.estado === 'derivado').length;
+    const activos = tickets.filter(t => t.estado !== 'resuelto').length;
+    const enProceso = tickets.filter(t => t.estado === 'en_proceso' || t.estado === 'derivado').length;
+    const alta = tickets.filter(t => (t.prioridad_sugerida || '').toLowerCase().includes('alta') && t.estado !== 'resuelto').length;
+    const humano = tickets.filter(t => t.requiere_humano && t.estado !== 'resuelto').length;
     const agendados = tickets.filter(t => t.estado === 'agendado').length;
     const resueltos = tickets.filter(t => t.estado === 'resuelto').length;
 
     document.getElementById('stat-total').textContent = total;
     document.getElementById('stat-alta').textContent = alta;
     document.getElementById('stat-humano').textContent = humano;
-    document.getElementById('stat-estados').textContent = `${pendientes} pend. · ${agendados} agend. · ${resueltos} res.`;
+    document.getElementById('stat-estados').textContent = `${enProceso} pend. · ${agendados} agend. · ${resueltos} res.`;
     const tabT = document.getElementById('tab-btn-tickets');
-    if (tabT) tabT.textContent = `📋 Tickets (${total})`;
+    if (tabT) tabT.textContent = activos > 0 ? `📋 Tickets (${activos} activos)` : `📋 Tickets (${total})`;
+
+    const labels = {
+      'flt-activos': `🔥 Por atender (${activos})`,
+      'flt-en-proceso': `⏳ En proceso (${enProceso})`,
+      'flt-alta': `🔴 Urgentes (${alta})`,
+      'flt-humano': `🟡 Evaluar (${humano})`,
+      'flt-agendado': `📅 Agendados (${agendados})`,
+      'flt-resuelto': `✅ Resueltos (${resueltos})`,
+      'flt-todos': `Todos (${total})`,
+    };
+    Object.entries(labels).forEach(([id, txt]) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    });
   }
 
   function filtrar(tipo, btn) {
@@ -1843,14 +1976,24 @@
     aplicarFiltroActual();
   }
 
+  function prioridadOperativaTicket(t) {
+    if (t.estado === 'resuelto') return 4;
+    const esAlta = (t.prioridad_sugerida || '').toLowerCase().includes('alta');
+    if (esAlta || t.requiere_humano) return 0;
+    if (t.estado === 'en_proceso' || t.estado === 'derivado') return 1;
+    if (t.estado === 'agendado') return 2;
+    return 3;
+  }
+
   function aplicarFiltroActual() {
-    let filtrados = todosLosTickets;
-    if (filtroActual === 'en_proceso') filtrados = todosLosTickets.filter(t => t.estado === 'en_proceso');
-    if (filtroActual === 'derivado') filtrados = todosLosTickets.filter(t => t.estado === 'derivado');
-    if (filtroActual === 'alta') filtrados = todosLosTickets.filter(t => (t.prioridad_sugerida || '').toLowerCase().includes('alta'));
-    if (filtroActual === 'humano') filtrados = todosLosTickets.filter(t => t.requiere_humano);
-    if (filtroActual === 'agendado') filtrados = todosLosTickets.filter(t => t.estado === 'agendado');
-    if (filtroActual === 'resuelto') filtrados = todosLosTickets.filter(t => t.estado === 'resuelto');
+    let filtrados = [...todosLosTickets];
+    if (filtroActual === 'activos') filtrados = filtrados.filter(t => t.estado !== 'resuelto');
+    if (filtroActual === 'en_proceso') filtrados = filtrados.filter(t => t.estado === 'en_proceso' || t.estado === 'derivado');
+    if (filtroActual === 'derivado') filtrados = filtrados.filter(t => t.estado === 'derivado');
+    if (filtroActual === 'alta') filtrados = filtrados.filter(t => (t.prioridad_sugerida || '').toLowerCase().includes('alta'));
+    if (filtroActual === 'humano') filtrados = filtrados.filter(t => t.requiere_humano);
+    if (filtroActual === 'agendado') filtrados = filtrados.filter(t => t.estado === 'agendado');
+    if (filtroActual === 'resuelto') filtrados = filtrados.filter(t => t.estado === 'resuelto');
 
     const q = (document.getElementById('ticket-search')?.value || '').trim().toLowerCase();
     if (q) {
@@ -1861,6 +2004,7 @@
           t.nombre_completo,
           t.telefono,
           t.sucursal_comuna,
+          t.sucursal_direccion,
           t.motivo_principal,
           t.equipo_tipo,
           t.equipo_marca,
@@ -1869,31 +2013,35 @@
         return hay.includes(q);
       });
     }
+
+    filtrados.sort((a, b) => {
+      const pa = prioridadOperativaTicket(a);
+      const pb = prioridadOperativaTicket(b);
+      if (pa !== pb) return pa - pb;
+      if (a.estado === 'agendado' && b.estado === 'agendado') {
+        const fa = a.fecha_visita ? new Date(a.fecha_visita).getTime() : Number.MAX_SAFE_INTEGER;
+        const fb = b.fecha_visita ? new Date(b.fecha_visita).getTime() : Number.MAX_SAFE_INTEGER;
+        if (fa !== fb) return fa - fb;
+      }
+      return Number(b.id) - Number(a.id);
+    });
+
     renderTabla(filtrados);
   }
 
-  async function guardarEstadoTicket(id, updatedAt, _autoRetry = false) {
-    const sel = document.getElementById(`estado-${id}`);
-    const dateInput = document.getElementById(`fecha-${id}`);
-    const estado = sel.value;
-    const tieneFechaParcial = Boolean(dateInput?.validity && dateInput.validity.badInput);
-    const fechaValRaw = (!tieneFechaParcial && dateInput?.value) ? new Date(dateInput.value).toISOString() : null;
-
-    if (estado === 'agendado' && (!fechaValRaw || tieneFechaParcial)) {
-      abrirModalVisitaTicket(id);
-      return;
-    }
-
-    const fechaVal = (estado === 'en_proceso' || estado === 'derivado') ? null : fechaValRaw;
+  async function cambiarEstadoTicketRapido(id, nuevoEstado, updatedAt, _autoRetry = false) {
+    const t = todosLosTickets.find(item => Number(item.id) === Number(id));
+    const expectedAt = updatedAt || (t && t.updated_at) || '';
+    const fechaVal = (nuevoEstado === 'en_proceso' || nuevoEstado === 'derivado') ? null : (t ? t.fecha_visita : null);
 
     try {
       const res = await fetch(`/api/tickets/${id}`, {
         method: 'PATCH',
         headers: headersAutenticados(),
         body: JSON.stringify({
-          estado,
+          estado: nuevoEstado,
           fecha_visita: fechaVal,
-          expected_updated_at: updatedAt,
+          expected_updated_at: expectedAt,
         }),
       });
       const json = await res.json();
@@ -1903,17 +2051,11 @@
           return;
         }
         if (!_autoRetry && json.current && json.current.updated_at) {
-          todosLosTickets = todosLosTickets.map(t => (t.id === id ? json.current : t));
-          return guardarEstadoTicket(id, json.current.updated_at, true);
+          todosLosTickets = todosLosTickets.map(item => (item.id === id ? json.current : item));
+          return cambiarEstadoTicketRapido(id, nuevoEstado, json.current.updated_at, true);
         }
-        mostrarToast(`⚠️ Conflicto 409 en Ticket #${id}: fue modificado por otro usuario. Bandeja sincronizada.`, 'warn');
-        if (json.current) {
-          todosLosTickets = todosLosTickets.map(t => (t.id === id ? json.current : t));
-          actualizarEstadisticas(todosLosTickets);
-          aplicarFiltroActual();
-        } else {
-          await cargarTodo();
-        }
+        mostrarToast(`⚠️ Conflicto en Ticket #${id}. Bandeja sincronizada.`, 'warn');
+        await cargarTodo();
         return;
       }
       if (!res.ok || !json.ok) {
@@ -1921,15 +2063,19 @@
         return;
       }
 
-      todosLosTickets = todosLosTickets.map(t => (t.id === id ? json.data : t));
+      todosLosTickets = todosLosTickets.map(item => (item.id === id ? json.data : item));
       actualizarEstadisticas(todosLosTickets);
       aplicarFiltroActual();
       cargarMetricas();
       cargarReuniones();
       document.getElementById('last-update').textContent = new Date().toLocaleTimeString('es-CL', { hour:'2-digit', minute:'2-digit' });
 
-      const visitaTxt = json.data?.fecha_visita ? ` · Visita: ${formatVisitaLegible(json.data.fecha_visita)}` : '';
-      mostrarToast(`✅ Ticket #${id} actualizado a "${json.data.estado}"${visitaTxt}`, 'ok');
+      const msgMapa = {
+        resuelto: `✅ Ticket #${id} marcado como resuelto.`,
+        derivado: `👤 Ticket #${id} marcado como derivado.`,
+        en_proceso: `⏳ Ticket #${id} reabierto en proceso.`,
+      };
+      mostrarToast(msgMapa[nuevoEstado] || `✅ Ticket #${id} actualizado a "${nuevoEstado}".`, 'ok');
     } catch (e) {
       mostrarToast('❌ Error de red al actualizar ticket: ' + e.message, 'err');
     }
@@ -1961,14 +2107,30 @@
 
   function renderTabla(tickets) {
     document.getElementById('loading').classList.remove('visible');
+    const emptyEl = document.getElementById('empty');
+    const emptyText = document.getElementById('empty-text');
+    const emptyExtra = document.getElementById('empty-extra');
     if (tickets.length === 0) {
       document.getElementById('tabla').style.display = 'none';
-      document.getElementById('empty').style.display = 'block';
-      document.getElementById('empty-text').textContent = 'No hay tickets que coincidan con el filtro o búsqueda.';
+      emptyEl.style.display = 'block';
+      const q = (document.getElementById('ticket-search')?.value || '').trim();
+      const resCount = todosLosTickets.filter(t => t.estado === 'resuelto').length;
+      if (filtroActual === 'activos' && !q && todosLosTickets.length > 0) {
+        emptyText.textContent = '🎉 ¡Todo al día! No tienes solicitudes pendientes por atender.';
+        if (emptyExtra) {
+          emptyExtra.innerHTML = resCount > 0
+            ? `<button type="button" class="btn-secondary" onclick="filtrar('resuelto', document.getElementById('flt-resuelto'))">Ver los ${resCount} resuelto(s) →</button>`
+            : '';
+        }
+      } else {
+        emptyText.textContent = 'No hay tickets que coincidan con el filtro o búsqueda.';
+        if (emptyExtra) emptyExtra.innerHTML = '';
+      }
       return;
     }
 
-    document.getElementById('empty').style.display = 'none';
+    emptyEl.style.display = 'none';
+    if (emptyExtra) emptyExtra.innerHTML = '';
     document.getElementById('tabla').style.display = 'table';
     const tbody = document.getElementById('tbody');
     tbody.innerHTML = '';
@@ -1981,64 +2143,173 @@
     };
 
     tickets.forEach(t => {
+      const idNum = Number(t.id);
       const esAlta = (t.prioridad_sugerida || '').toLowerCase().includes('alta');
+      const esResuelto = t.estado === 'resuelto';
       const fecha = t.created_at
         ? new Date(t.created_at).toLocaleString('es-CL', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })
         : '—';
-      const fechaVisitaLocal = toDatetimeLocalValue(t.fecha_visita);
       const fechaVisitaLegible = formatVisitaLegible(t.fecha_visita);
-      const mostrarFechaInput = t.estado === 'agendado' || Boolean(fechaVisitaLocal);
       const stMeta = badgeEstadoMapa[t.estado] || { cls: 'badge-derivado', lbl: esc(t.estado || '—') };
 
       const nombre = esc(t.cliente_nombre || t.nombre_completo || 'Sin nombre');
-      const tel = esc(formatearTelefonoVisual(t.telefono));
+      const telDigits = String(t.telefono || '').replace(/\D/g, '');
+      const telVisual = esc(formatearTelefonoVisual(t.telefono));
       const ubicacion = esc([t.sucursal_comuna, t.sucursal_direccion].filter(Boolean).join(' · ') || 'Por confirmar');
-      const equipo = esc([t.motivo_principal, t.equipo_tipo, t.equipo_marca].filter(Boolean).join(' · ') || '—');
+      const equipo = esc([t.motivo_principal, t.equipo_tipo, t.equipo_marca].filter(Boolean).join(' · ') || 'Solicitud HVAC');
       const sintoma = esc(t.sintoma_observacion || '');
-      const prio = esc(t.prioridad_sugerida || 'Normal');
+      const cotizacionBadge = typeof t.cotizacion_total === 'number'
+        ? `<span class="price-pill">${formatearCLP(t.cotizacion_total)}</span>`
+        : `<span class="price-pill pending">📋 Por evaluar</span>`;
+
+      let accionesHtml = '';
+      if (esResuelto) {
+        accionesHtml = `
+          <button type="button" class="btn-secondary btn-row" onclick="descargarPdfTicket(${idNum})">📄 PDF</button>
+          <button type="button" class="btn-secondary btn-row" onclick="cambiarEstadoTicketRapido(${idNum}, 'en_proceso', '${esc(t.updated_at || '')}')" title="Volver a abrir solicitud">↩ Reabrir</button>
+        `;
+      } else if (t.estado === 'agendado') {
+        accionesHtml = `
+          <button type="button" class="btn-secondary btn-row" onclick="abrirModalVisitaTicket(${idNum})" title="Cambiar bloque horario con Benjamín">📅 Mover</button>
+          <button type="button" class="btn-success-soft btn-row" onclick="cambiarEstadoTicketRapido(${idNum}, 'resuelto', '${esc(t.updated_at || '')}')" title="Marcar visita como completada">✅ Completar</button>
+          <button type="button" class="btn-secondary btn-row" onclick="descargarPdfTicket(${idNum})">📄 PDF</button>
+        `;
+      } else {
+        accionesHtml = `
+          <button type="button" class="btn-row" onclick="abrirModalVisitaTicket(${idNum})" title="Agendar visita técnica con Benjamín">📅 Agendar</button>
+          <button type="button" class="btn-success-soft btn-row" onclick="cambiarEstadoTicketRapido(${idNum}, 'resuelto', '${esc(t.updated_at || '')}')" title="Cerrar solicitud en 1 clic">✅ Resolver</button>
+          <button type="button" class="btn-secondary btn-row" onclick="descargarPdfTicket(${idNum})">📄 PDF</button>
+        `;
+      }
+
+      const waLinkHtml = telDigits.length >= 8
+        ? `<a class="wa-quick-link" href="https://wa.me/${esc(telDigits)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir WhatsApp con el cliente">💬 ${telVisual}</a>`
+        : `<span class="ticket-subline" style="font-family:monospace">${telVisual}</span>`;
 
       const fila = document.createElement('tr');
+      fila.className = 'ticket-row' + (esResuelto ? ' is-resolved' : '');
+      fila.setAttribute('data-ticket-id', String(idNum));
+      fila.onclick = () => abrirModalDetalleTicket(idNum);
       fila.innerHTML = `
         <td>
-          <strong>#${t.id}</strong><br/>
-          <span class="badge ${stMeta.cls}" style="margin:2px 0;font-size:0.64rem">${stMeta.lbl}</span><br/>
-          <span style="font-size:0.7rem;color:var(--text-muted)">${fecha}</span>
-        </td>
-        <td>
-          <strong>${nombre}</strong> · <span style="font-size:0.73rem;color:var(--muted)">${ubicacion}</span><br/>
-          <span style="font-family:monospace;font-size:0.72rem;color:var(--text-muted)">${tel}</span>
-        </td>
-        <td>
-          <div><strong>${equipo}</strong></div>
-          <div style="font-size:0.73rem;color:var(--text-muted)">${sintoma}</div>
-        </td>
-        <td>
-          <strong>${formatearCLP(t.cotizacion_total)}</strong>
-        </td>
-        <td>
-          <span class="badge ${esAlta ? 'badge-alta' : 'badge-normal'}">${prio}</span>
-          ${t.requiere_humano ? '<br/><span class="badge badge-humano" style="margin-top:3px">Evaluar</span>' : ''}
-        </td>
-        <td>
-          <div style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap">
-            <select id="estado-${t.id}" class="state-select" onchange="toggleInputFechaVisita(${t.id})">
-              <option value="en_proceso" ${t.estado === 'en_proceso' ? 'selected' : ''}>En proceso</option>
-              <option value="derivado" ${t.estado === 'derivado' ? 'selected' : ''}>Derivado</option>
-              <option value="agendado" ${t.estado === 'agendado' ? 'selected' : ''}>Agendado</option>
-              <option value="resuelto" ${t.estado === 'resuelto' ? 'selected' : ''}>Resuelto</option>
-            </select>
-            <input id="fecha-${t.id}" type="hidden" value="${esc(t.fecha_visita || '')}" />
-            <button type="button" class="btn-secondary btn-row" onclick="abrirModalVisitaTicket(${t.id})" title="Elegir bloque en Agenda de Benjamín">${fechaVisitaLegible ? '📅 Reagendar' : '📅 Agendar'}</button>
-            <button type="button" class="btn-row" onclick="guardarEstadoTicket(${t.id}, '${esc(t.updated_at || '')}')">Guardar</button>
+          <div class="ticket-folio-num">#${idNum}</div>
+          <div style="display:flex;gap:0.25rem;flex-wrap:wrap;margin-top:3px">
+            <span class="badge ${stMeta.cls}" style="font-size:0.65rem">${stMeta.lbl}</span>
+            ${esAlta ? '<span class="badge badge-alta" style="font-size:0.64rem">🔴 Alta</span>' : ''}
+            ${t.requiere_humano && !esResuelto ? '<span class="badge badge-humano" style="font-size:0.64rem">🟡 Evaluar</span>' : ''}
           </div>
-          ${fechaVisitaLegible ? `<div style="margin-top:3px;font-size:0.71rem;font-weight:600;color:var(--sky-ink)">📅 Agenda Benjamín: ${esc(fechaVisitaLegible)}</div>` : ''}
+          <div class="ticket-subline">${fecha}</div>
         </td>
         <td>
-          <button class="btn-secondary btn-row" onclick="descargarPdfTicket(${t.id})">📄 PDF</button>
+          <strong>${nombre}</strong>
+          <div class="ticket-subline">${ubicacion}</div>
+          ${waLinkHtml}
+        </td>
+        <td>
+          <div class="service-head">
+            <strong>${equipo}</strong>
+            ${cotizacionBadge}
+          </div>
+          ${sintoma ? `<div class="ticket-subline">${sintoma}</div>` : ''}
+          ${fechaVisitaLegible ? `<button type="button" class="visit-jump-pill" onclick="event.stopPropagation(); irAgendaDesdeTicket(${idNum}, '${esc(t.fecha_visita || '')}')" title="Ver visita en Agenda Semanal de Benjamín">📅 Agenda Benjamín: ${esc(fechaVisitaLegible)} →</button>` : ''}
+        </td>
+        <td style="text-align:right">
+          <div class="ticket-actions-wrap" onclick="event.stopPropagation()">
+            ${accionesHtml}
+          </div>
         </td>
       `;
       tbody.appendChild(fila);
     });
+  }
+
+  function abrirModalDetalleTicket(idNum) {
+    const t = todosLosTickets.find(item => Number(item.id) === Number(idNum));
+    if (!t) return;
+    const modal = document.getElementById('modal-detalle-ticket');
+    const titleEl = document.getElementById('modal-tk-title');
+    const bodyEl = document.getElementById('modal-tk-body');
+    const actEl = document.getElementById('modal-tk-actions');
+    if (!modal || !titleEl || !bodyEl || !actEl) return;
+
+    const esAlta = (t.prioridad_sugerida || '').toLowerCase().includes('alta');
+    const esResuelto = t.estado === 'resuelto';
+    const estadoMap = {
+      en_proceso: '⏳ En proceso',
+      derivado: '👤 Derivado',
+      agendado: '📅 Agendado',
+      resuelto: '✅ Resuelto',
+    };
+    const fechaTxt = t.created_at
+      ? new Date(t.created_at).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })
+      : '—';
+    const telDigits = String(t.telefono || '').replace(/\D/g, '');
+    const telVisual = formatearTelefonoVisual(t.telefono);
+    const fechaVisitaLegible = formatVisitaLegible(t.fecha_visita);
+    const dirTxt = [t.sucursal_comuna, t.sucursal_direccion].filter(Boolean).join(' · ') || 'Por confirmar';
+    const equipoTxt = [t.motivo_principal, t.equipo_tipo, t.equipo_marca].filter(Boolean).join(' · ') || 'Solicitud HVAC';
+
+    titleEl.textContent = `Ticket #${t.id} · ${t.motivo_principal || 'Solicitud HVAC'}`;
+    bodyEl.innerHTML = `
+      <div><strong>Cliente:</strong> ${esc(t.cliente_nombre || t.nombre_completo || 'Cliente InterChile')} ${telDigits.length >= 8 ? `· <a href="https://wa.me/${esc(telDigits)}" target="_blank" rel="noopener" style="color:#065f46;font-weight:700">💬 ${esc(telVisual)}</a>` : `· ${esc(telVisual)}`}</div>
+      <div><strong>Dirección / Comuna:</strong> ${esc(dirTxt)}</div>
+      <div><strong>Estado:</strong> <span class="badge ${esResuelto ? 'badge-normal' : t.estado === 'derivado' ? 'badge-derivado' : 'badge-ingresada'}">${esc(estadoMap[t.estado] || t.estado)}</span> · <strong>Prioridad:</strong> <span class="badge ${esAlta ? 'badge-alta' : 'badge-normal'}">${esc(t.prioridad_sugerida || 'Normal')}</span>${t.requiere_humano ? ' · <span class="badge badge-humano">🟡 Evaluación humana</span>' : ''}</div>
+      <div><strong>Equipo / Servicio:</strong> ${esc(equipoTxt)}</div>
+      <div><strong>Detalle / Síntoma:</strong> ${esc(t.sintoma_observacion || 'Sin detalle adicional')}</div>
+      <div><strong>Estimación referencial:</strong> ${typeof t.cotizacion_total === 'number' ? `<strong>${formatearCLP(t.cotizacion_total)}</strong> (Neto + IVA 19%)` : 'Por evaluar / cotizar según visita'}</div>
+      <div><strong>Ingresado:</strong> ${esc(fechaTxt)}</div>
+      ${fechaVisitaLegible ? `<div><strong>Visita vinculada:</strong> <button type="button" class="visit-jump-pill" onclick="cerrarModalDetalleTicket(); irAgendaDesdeTicket(${Number(t.id)}, '${esc(t.fecha_visita || '')}')">📅 ${esc(fechaVisitaLegible)} · Ver en Agenda Benjamín →</button></div>` : ''}
+    `;
+
+    const btns = [];
+    if (!esResuelto) {
+      btns.push(`<button type="button" onclick="cerrarModalDetalleTicket();abrirModalVisitaTicket(${Number(t.id)})">📅 ${t.fecha_visita ? 'Mover Visita' : 'Agendar Visita'}</button>`);
+      if (t.estado !== 'derivado') {
+        btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleTicket();cambiarEstadoTicketRapido(${Number(t.id)}, 'derivado', '${esc(t.updated_at || '')}')">👤 Derivar</button>`);
+      }
+      if (t.estado === 'agendado' || t.estado === 'derivado') {
+        btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleTicket();cambiarEstadoTicketRapido(${Number(t.id)}, 'en_proceso', '${esc(t.updated_at || '')}')">⏳ Volver a En proceso</button>`);
+      }
+      btns.push(`<button type="button" class="btn-success-soft" onclick="cerrarModalDetalleTicket();cambiarEstadoTicketRapido(${Number(t.id)}, 'resuelto', '${esc(t.updated_at || '')}')">✅ ${t.estado === 'agendado' ? 'Completar' : 'Marcar Resuelto'}</button>`);
+    } else {
+      btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleTicket();cambiarEstadoTicketRapido(${Number(t.id)}, 'en_proceso', '${esc(t.updated_at || '')}')">↩ Reabrir Ticket</button>`);
+    }
+    btns.push(`<button type="button" class="btn-secondary" onclick="descargarPdfTicket(${Number(t.id)})">📄 Ficha PDF</button>`);
+    btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleTicket()">Cerrar</button>`);
+    actEl.innerHTML = btns.join('');
+    modal.classList.add('open');
+  }
+
+  function cerrarModalDetalleTicket() {
+    document.getElementById('modal-detalle-ticket')?.classList.remove('open');
+  }
+
+  function irAgendaDesdeTicket(casoId, fechaVisitaIso) {
+    let fechaChile = '';
+    if (fechaVisitaIso) {
+      const d = new Date(fechaVisitaIso);
+      if (!Number.isNaN(d.getTime())) {
+        try {
+          fechaChile = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+          }).format(d);
+        } catch (_) {}
+      }
+    }
+    if (fechaChile && /^\d{4}-\d{2}-\d{2}$/.test(fechaChile)) {
+      semanaInicioIso = mondayOfWeekISO(fechaChile);
+    }
+    cambiarVistaPrincipal('agenda');
+    renderizarCalendarioSemanal();
+    setTimeout(() => {
+      const card = document.querySelector(`button.cal-meeting-card[data-caso-id="${Number(casoId)}"]`);
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.remove('cal-flash');
+        void card.offsetWidth;
+        card.classList.add('cal-flash');
+      }
+    }, 60);
   }
 
   const BLOQUES_POR_DEFECTO = ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
@@ -2326,7 +2597,7 @@
     if (srch) {
       srch.value = '#' + casoId;
     }
-    filtrar('todos', document.querySelector('.filter-btn'));
+    filtrar('todos', document.getElementById('flt-todos'));
   }
 
   let visitaTicketIdActual = null;
@@ -2412,11 +2683,6 @@
 
   function cerrarModalVisitaTicket() {
     document.getElementById('modal-visita-ticket')?.classList.remove('open');
-    if (visitaTicketIdActual) {
-      const t = todosLosTickets.find(item => Number(item.id) === Number(visitaTicketIdActual));
-      const sel = document.getElementById(`estado-${visitaTicketIdActual}`);
-      if (t && sel) sel.value = t.estado;
-    }
   }
 
   function seleccionarBloqueVisita(hora) {
@@ -2697,8 +2963,8 @@
           const subTag = esVisita ? `🔧 Visita Ticket #${Number(reunion.caso_id)}` : `${icoOrig} ${esc(reunion.modalidad)}`;
           const estTxt = reunion.estado === 'confirmada' ? '✓ Conf.' : reunion.estado === 'reagendada' ? '🔄 Reag.' : reunion.estado === 'completada' ? '✔ Lista' : reunion.estado === 'cancelada' ? '✕ Canc.' : '⏳ Ing.';
           const dragAttrs = movible
-            ? `draggable="true" data-reunion-id="${idNum}" ondragstart="iniciarDragCita(event, ${idNum})" ondragend="finalizarDragCita(event)"`
-            : `draggable="false" data-reunion-id="${idNum}"`;
+            ? `draggable="true" data-reunion-id="${idNum}" data-caso-id="${esVisita ? Number(reunion.caso_id) : ''}" ondragstart="iniciarDragCita(event, ${idNum})" ondragend="finalizarDragCita(event)"`
+            : `draggable="false" data-reunion-id="${idNum}" data-caso-id="${esVisita ? Number(reunion.caso_id) : ''}"`;
           const tooltipTxt = `${reunion.cliente_nombre || ''} · ${reunion.detalle_modalidad || ''}${movible ? ' (Arrastra a otro bloque libre para mover o haz clic para gestionar)' : ''}`;
           return `<td>
             <button type="button" class="cal-meeting-card ${esc(stCls)}" ${dragAttrs} onclick="abrirModalDetalleReunionDesdeClick(${idNum})" title="${esc(tooltipTxt)}">
@@ -3149,6 +3415,7 @@
       cerrarModalNuevaReunion();
       cerrarModalDetalleReunion();
       cerrarModalVisitaTicket();
+      cerrarModalDetalleTicket();
     }
   });
 
