@@ -76,7 +76,7 @@
 > *"En el análisis final, los 3 bloques core —Triage + Arnés (`97,6%` cob.), Cotizador 34 ítems + PDF nativo (`< 5 ms`), y Dashboard + Agenda anti-topones— están **completos y operando**. Solo la conexión remota al servidor Kronos y OCR de fotos quedan desacoplados sin restar valor al MPV."*
 
 ### Lámina 12 · 09 · Pruebas y Criterios de Aceptación (`7:45 – 8:20`)
-> *"Separamos **Verificación** unitaria de **Validación** E2E e ISO 25010. Como muestra la captura real de Windows PowerShell (`2026-12-12`): **9 de 9 suites y 105 de 105 pruebas PASS** en `7,21 s` (`7.205 s`), con **`90,43%` de cobertura de líneas** (`100%` en `metricsStore.js`, `98,01%` en `pdfGenerator.js`, `97,59%` en `arneses.js` y `95,81%` en `agenda.js`), `p95 = 169 ms` bajo carga HTTP (`N=50`) y `0` vulnerabilidades críticas/altas en `npm audit`."*
+> *"Separamos **Verificación** unitaria de **Validación** E2E e ISO 25010. Como muestra la captura real de Windows PowerShell (`2026-12-12`): **9 de 9 suites y 107 de 107 pruebas PASS** en `7,15 s` (`7.154 s`), con **`90,50%` de cobertura de líneas** (`100%` en `metricsStore.js`, `98,01%` en `pdfGenerator.js`, `97,59%` en `arneses.js` y `95,85%` en `agenda.js`), `p95 = 169 ms` bajo carga HTTP (`N=50`) y `0` vulnerabilidades críticas/altas en `npm audit`."*
 
 ### Lámina 13 · 10 · Evidencia de Release Notes (`8:20 – 8:50`)
 > *"Trazabilidad formal de entregas desde `v1.0.0-sprint1`, `v3.1.0-sprint3-cierre`, `v3.2.0-defensa` hasta el cierre final **`v3.3.0-final` (`12 dic`)**, operando estable 24/7 en Render HTTPS + Supabase."*
@@ -138,5 +138,5 @@
 ---
 
 ## 4. Lámina 15 · Conclusiones y Cierre (`13:30 – 14:45`)
-> *"Para cerrar en términos de **calidad de ingeniería (ISO/IEC 25010)** demostrada con métricas reales: en **Eficiencia**, bajamos la primera respuesta de 4–12 horas a `~2,67 s` (`p95 = 169 ms` API y `> 99%` éxito bajo carga); en **Fiabilidad**, eliminamos al `100%` precios y marcas inventadas con arnés determinista + Opción A y logramos `0` topones de agenda (`HTTP 409`); en **Mantenibilidad**, alcanzamos `105/105` pruebas PASS con `90,43%` de cobertura de líneas; y en **Seguridad**, operamos con firma `HMAC-SHA256`, `RLS` en PostgreSQL y `0` vulnerabilidades críticas/altas.*
+> *"Para cerrar en términos de **calidad de ingeniería (ISO/IEC 25010)** demostrada con métricas reales: en **Eficiencia**, bajamos la primera respuesta de 4–12 horas a `~2,67 s` (`p95 = 169 ms` API y `> 99%` éxito bajo carga); en **Fiabilidad**, eliminamos al `100%` precios y marcas inventadas con arnés determinista + Opción A y logramos `0` topones de agenda (`HTTP 409`); en **Mantenibilidad**, alcanzamos `107/107` pruebas PASS con `90,50%` de cobertura de líneas; y en **Seguridad**, operamos con firma `HMAC-SHA256`, `RLS` en PostgreSQL y `0` vulnerabilidades críticas/altas.*
 > *Esto prueba que combinar IA generativa controlada con reglas deterministas fuera del prompt resuelve hoy un dolor operativo real en una pyme chilena. Muchas gracias, quedo atento a las preguntas de la comisión."*

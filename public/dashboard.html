@@ -2873,11 +2873,11 @@
     const esVisita = Boolean(r.caso_id);
     const puedeMover = r.estado !== 'cancelada' && r.estado !== 'completada';
     const origenLabel = esVisita
-      ? `🔧 Visita Ticket #${Number(r.caso_id)}`
+      ? (esPresencial ? `🔧 Visita Ticket #${Number(r.caso_id)}` : `💻 Reunión Ticket #${Number(r.caso_id)} (${esWa ? 'WhatsApp' : 'Web'})`)
       : (esWa ? '📱 WhatsApp' : '🖥️ Web');
 
     titleEl.textContent = esVisita
-      ? `Visita Técnica #R-${r.id} (Ticket #${r.caso_id}) · ${r.fecha_reunion} (${horarioTxt})`
+      ? `${esPresencial ? 'Visita Técnica' : 'Reunión Online'} #R-${r.id} (Ticket #${r.caso_id}) · ${r.fecha_reunion} (${horarioTxt})`
       : `Reunión #R-${r.id} · ${r.fecha_reunion} (${horarioTxt})`;
     bodyEl.innerHTML = `
       <div><strong>Cliente:</strong> ${esc(r.cliente_nombre || 'Cliente InterChile')} ${r.telefono ? `· <span style="font-family:monospace">${esc(formatearTelefonoVisual(r.telefono))}</span>` : ''}</div>
@@ -3368,8 +3368,8 @@
           const stCls = `st-${reunion.estado || 'ingresada'}${esVisita ? ' es-visita' : ''}${span > 1 ? ' is-multi-hour' : ''}`;
           const icoMod = reunion.modalidad === 'Presencial' ? '📍' : '💻';
           const icoOrig = esVisita ? '🔧' : (reunion.origen === 'whatsapp' ? '📱' : '🖥️');
-          const folioTag = esVisita ? `🔧 #${Number(reunion.caso_id)} ${icoMod}` : `#R-${idNum} ${icoMod}`;
-          const subTag = esVisita ? `🔧 Visita Ticket #${Number(reunion.caso_id)}` : `${icoOrig} ${esc(reunion.modalidad)}`;
+          const folioTag = esVisita ? `${reunion.modalidad === 'Online' ? '💻' : '🔧'} #${Number(reunion.caso_id)}${reunion.modalidad === 'Presencial' ? ' 📍' : ''}` : `#R-${idNum} ${icoMod}`;
+          const subTag = esVisita ? (reunion.modalidad === 'Online' ? `💻 Ticket #${Number(reunion.caso_id)}` : `🔧 Visita Ticket #${Number(reunion.caso_id)}`) : `${icoOrig} ${esc(reunion.modalidad)}`;
           const durChip = dur > 1 ? `<span class="mc-dur-pill">⏱️ ${esc(formatRangoHoraCorto(reunion.hora_reunion, dur))} (${dur}h)</span>` : '';
           const estTxt = reunion.estado === 'confirmada' ? '✓ Conf.' : reunion.estado === 'reagendada' ? '🔄 Reag.' : reunion.estado === 'completada' ? '✔ Lista' : reunion.estado === 'cancelada' ? '✕ Canc.' : '⏳ Ing.';
           const dragAttrs = movible

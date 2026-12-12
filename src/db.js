@@ -1188,6 +1188,8 @@ async function crearReservaReunion(payload = {}) {
   const horaNorm = reglaHorario.hora;
   const durNorm = reglaHorario.duracion_bloques || 1;
   const bloquesRequeridos = reglaHorario.bloques || [horaNorm];
+  const casoIdRaw = Number(payload.caso_id);
+  const casoIdNum = Number.isInteger(casoIdRaw) && casoIdRaw > 0 ? casoIdRaw : null;
 
   let client;
   try {
@@ -1239,20 +1241,43 @@ async function crearReservaReunion(payload = {}) {
       };
     }
 
+    let casoIdInsert = null;
+    if (casoIdNum) {
+      const existingCasoReu = await client.query(
+        `SELECT id FROM public.reuniones WHERE caso_id = $1 AND estado <> 'cancelada' FOR UPDATE`,
+        [casoIdNum]
+      );
+      if (!existingCasoReu || !Array.isArray(existingCasoReu.rows) || existingCasoReu.rows.length === 0) {
+        casoIdInsert = casoIdNum;
+      }
+    }
+
     const insertRes = await client.query(
       `INSERT INTO public.reuniones (
-        cliente_id, cliente_nombre, telefono, fecha_reunion, hora_reunion, duracion_bloques,
+        cliente_id, caso_id, cliente_nombre, telefono, fecha_reunion, hora_reunion, duracion_bloques,
         modalidad, detalle_modalidad, motivo, origen, estado
-      ) VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, $10, 'ingresada')
+      ) VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, 'ingresada')
       RETURNING id, cliente_id, caso_id, cliente_nombre, telefono,
                 TO_CHAR(fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
                 hora_reunion, COALESCE(duracion_bloques, 1) AS duracion_bloques,
                 modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at`,
-      [clienteId, nombreRaw, telefonoRaw, fechaNorm, horaNorm, durNorm, modalidadNorm, detalleModalidadNorm, motivoNorm, origenNorm]
+      [clienteId, casoIdInsert, nombreRaw, telefonoRaw, fechaNorm, horaNorm, durNorm, modalidadNorm, detalleModalidadNorm, motivoNorm, origenNorm]
     );
 
+    if (casoIdInsert) {
+      const fechaVisitaIso = fechaHoraChileAIsoUTC(fechaNorm, horaNorm);
+      await client.query(
+        `UPDATE public.casos_triage
+         SET estado = 'agendado',
+             fecha_visita = $1::timestamptz,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2`,
+        [fechaVisitaIso, casoIdInsert]
+      );
+    }
+
     await client.query('COMMIT');
-    console.log(`📅 Reunión agendada con Benjamín: #R-${insertRes.rows[0].id} (${fechaNorm} ${horaNorm}, ${modalidadNorm})`);
+    console.log(`📅 Reunión agendada con Benjamín: #R-${insertRes.rows[0].id} (${fechaNorm} ${horaNorm}, ${modalidadNorm}${casoIdInsert ? `, Ticket #${casoIdInsert}` : ''})`);
     return {
       ok: true,
       status: 201,
@@ -1260,7 +1285,7 @@ async function crearReservaReunion(payload = {}) {
     };
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
-    if (error && error.code === '23505') {
+    if (error && error.code === '23505' && error.constraint !== 'uq_reuniones_caso_activo') {
       // Colisión concurrente atrapada por índice único parcial
       let sugerencias = sugerirHorariosCercanos(horaNorm, [horaNorm], 3);
       return {

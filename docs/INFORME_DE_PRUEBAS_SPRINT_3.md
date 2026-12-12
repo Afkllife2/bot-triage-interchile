@@ -4,8 +4,8 @@
 **Autor:** Carlos Gabriel González Salgado  
 **Profesora Metodológica:** Sarita González Catalán  
 **Profesor Guía Técnico:** Matías Vargas  
-**Fecha de Consolidación:** `2026-12-12T14:51:25-03:00` (`America/Santiago`)  
-**Rama de Cierre:** `develop` (`8dcb4d3` + UX Pre-Defensa) $\longrightarrow$ `main` (`v3.3.0-final`)
+**Fecha de Consolidación:** `2026-12-12T16:54:21-03:00` (`America/Santiago`)  
+**Rama de Cierre:** `develop` (`bc47ae9` + Sync WA-Tickets & Multi-hora) $\longrightarrow$ `main` (`v3.3.0-final`)
 
 ---
 
@@ -18,29 +18,29 @@
   3. `test/integracion.test.js` (`16 passed`) — Seguridad HMAC Webhook, Flujo E2E WhatsApp, `/api/tickets` y Dashboard Auth.
   4. `test/memoria-persistente.test.js` (`3 passed`) — Persistencia de historial conversacional e idempotencia multi-turno en PostgreSQL (`DT-02`).
   5. `test/fortalecimiento.test.js` (`7 passed`) — Tarifario `D01–E02`, validación Opción A, normalización de entradas y robustez HTTP.
-  6. `test/db-contrato.test.js` (`12 passed`) — Capa `src/db.js`, cursor keyset `updated_at+id`, concurrencia optimista `409`, locks `FOR UPDATE` / SQLSTATE `23505`, reprogramación Drag & Drop, bloques multi-hora `1h–5h`, `+ Nuevo Ticket` y sucursal por folio.
+  6. `test/db-contrato.test.js` (`13 passed`) — Capa `src/db.js`, cursor keyset `updated_at+id`, concurrencia optimista `409`, locks `FOR UPDATE` / SQLSTATE `23505`, sincronización `caso_id` desde WhatsApp, reprogramación Drag & Drop, bloques multi-hora `1h–5h`, `+ Nuevo Ticket` y sucursal por folio.
   7. `test/sprint3.test.js` (`22 passed`) — Cotizador CLP, generador `%PDF-1.4`, paginación `KRON2-152`, catálogo remoto Kronos, estrés `N=20` e integración completa `S1+S2+S3`.
   8. `test/hu22-metricas-sla.test.js` (`10 passed`) — Unitarias e integración de `metricsStore.js`, alertas SLA `> 4000 ms`, conteo de PDFs y panel técnico separado en Dashboard.
-  9. `test/hu23-reuniones-agenda.test.js` (`16 passed`) — Unitarias de `src/agenda.js`, detección automática de reuniones en WhatsApp, `/api/reuniones*` con colisiones `409` y controles multi-hora del calendario en `/dashboard`.
-* **Resultado Consolidado:** **`105 passed, 105 total (100% PASS)`** — `0 failed`, `0 skipped` (tiempo en consola Windows PowerShell con cobertura: `7.205 s`).
-* **Evidencia Visual Principal:** [`real_jest_105_pass.png`](./defensa_evidencias/real_jest_105_pass.png).
+  9. `test/hu23-reuniones-agenda.test.js` (`17 passed`) — Unitarias de `src/agenda.js`, detección automática de reuniones (incl. `duracion_bloques 1..5` + `caso_id`) en WhatsApp, `/api/reuniones*` con colisiones `409` y controles multi-hora del calendario en `/dashboard`.
+* **Resultado Consolidado:** **`107 passed, 107 total (100% PASS)`** — `0 failed`, `0 skipped` (tiempo en consola Windows PowerShell con cobertura: `7.154 s`).
+* **Evidencia Visual Principal:** [`real_jest_107_pass.png`](./defensa_evidencias/real_jest_107_pass.png).
 
-![Evidencia Ejecución Suite Jest Completa y Cobertura 105/105 PASS](./defensa_evidencias/real_jest_105_pass.png)
+![Evidencia Ejecución Suite Jest Completa y Cobertura 107/107 PASS](./defensa_evidencias/real_jest_107_pass.png)
 
 ### 1.1 Cobertura de Código por Módulo (`jest --coverage`) — Métrica de Verificación
 
 | Archivo (`src/`) | % Stmts | % Branch | % Funcs | % Lines | Rol en Calidad ISO/IEC 25010 |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **`agenda.js`** | **94.33%** | 75.92% | **100%** | **95.81%** | Reglas hábiles (Lun–Vie), multi-hora (`1h–5h`), `Online` vs `Presencial`, estados y anti-topones (`HU-23`) |
+| **`agenda.js`** | **94.39%** | 75.26% | **100%** | **95.85%** | Reglas hábiles (Lun–Vie), multi-hora (`1h–5h`), `Online` vs `Presencial`, estados y anti-topones (`HU-23`) |
 | **`arneses.js`** | **97.61%** | **90.00%** | **100%** | **97.59%** | Fiabilidad · Interceptación anti-alucinación |
-| **`brain.js`** | 87.03% | 69.51% | 88.23% | 89.79% | Orquestación LangChain + Gemini + Zod |
+| **`brain.js`** | 87.03% | 69.51% | 88.23% | 89.79% | Orquestación LangChain + Gemini + Zod (incl. `reunion_duracion_bloques` y desambiguación) |
 | **`cotizador.js`** | 85.10% | 82.14% | **100%** | **91.21%** | Cálculo determinista CLP + IVA 19% (`D01–E02`) y Opción A fuera del LLM |
-| **`db.js`** | 80.19% | 67.20% | 72.72% | 82.24% | Transacciones PG, cursor keyset (`US`), choques `409`, `FOR UPDATE`, ticket manual y sucursal por folio |
+| **`db.js`** | 80.57% | 67.87% | 72.72% | 82.60% | Transacciones PG, cursor keyset (`US`), choques `409`, `FOR UPDATE`, sync `caso_id`, ticket manual y sucursal por folio |
 | **`kronos.js`** | 84.87% | 73.13% | 92.30% | 88.88% | Integración `GET /api/kronos/catalogo` con timeout `5 s` |
 | **`metricsStore.js`** | **100%** | **92.30%** | **100%** | **100%** | Eficiencia · Ventana móvil SLA (`< 4000 ms`) |
 | **`pdfGenerator.js`** | **97.64%** | 78.62% | **100%** | **98.01%** | Trazabilidad · Ensamblador nativo `%PDF-1.4` |
-| **`server.js`** | **90.28%** | 76.97% | 86.36% | **92.53%** | API REST Bearer, Webhook HMAC, `POST /api/tickets` y rutas `/api/reuniones` |
-| **TOTAL PROYECTO (`All files`)** | **88.02%** | **74.50%** | **90.18%** | **90.43%** | **Cobertura global automatizada > 90%** |
+| **`server.js`** | **90.32%** | 77.11% | 86.36% | **92.56%** | API REST Bearer, Webhook HMAC (sync WhatsApp <-> Tickets), `POST /api/tickets` y `/api/reuniones` |
+| **TOTAL PROYECTO (`All files`)** | **88.10%** | **74.59%** | **90.18%** | **90.50%** | **Cobertura global automatizada > 90%** |
 
 ### 1.2 Separación Formal: Verificación (Pruebas Unitarias) vs. Validación y Calidad (Integración ISO/IEC 25010)
 
@@ -48,7 +48,7 @@ En cumplimiento de la retroalimentación metodológica de Sprint Review (Profeso
 
 | Dimensión | Propósito de Ingeniería | Nivel de Prueba | Métrica / Indicador Formal | Valor Medido |
 | :--- | :--- | :--- | :--- | :---: |
-| **Verificación** (*"¿Construimos el producto correctamente según especificación?"*) | Comprobar que cada función determinista (cálculo CLP + IVA 19%, reglas horarias Lun–Vie y multi-hora `1h–5h`, normalización de estados, PDF `%PDF-1.4`, arnés) ejecuta todas sus ramas lógicas sin defectos internos. | **Pruebas Unitarias aisladas** (`jest` con mocks de red/BD) | **Cobertura de Código Automatizada** (`% Lines` / `% Statements` en Jest) | **`90.43%` Líneas** (`88.02%` Stmts; `100%` `metricsStore.js`, `98.01%` `pdfGenerator.js`, `97.59%` `arneses.js`, `95.81%` `agenda.js`) |
+| **Verificación** (*"¿Construimos el producto correctamente según especificación?"*) | Comprobar que cada función determinista (cálculo CLP + IVA 19%, reglas horarias Lun–Vie y multi-hora `1h–5h`, normalización de estados, PDF `%PDF-1.4`, arnés) ejecuta todas sus ramas lógicas sin defectos internos. | **Pruebas Unitarias aisladas** (`jest` con mocks de red/BD) | **Cobertura de Código Automatizada** (`% Lines` / `% Statements` en Jest) | **`90.50%` Líneas** (`88.10%` Stmts; `100%` `metricsStore.js`, `98.01%` `pdfGenerator.js`, `97.59%` `arneses.js`, `95.85%` `agenda.js`) |
 | **Validación y Calidad** (*"¿Construimos el sistema correcto para la operación del cliente?"*) | Demostrar que los módulos integrados satisfacen los requerimientos del negocio y atributos de calidad **ISO/IEC 25010** bajo tráfico real y concurrente. | **Pruebas Funcionales, Integración E2E y Estrés** (`Supertest` + Supabase + Render) | **1. Eficiencia (Latencia SLA):** $< 4.0\text{ s}$<br>**2. Fiabilidad (Arnés Kronos):** $100\%$ alucinaciones interceptadas<br>**3. Concurrencia ($N=20$):** $> 99\%$ éxito y `0` topones (`HTTP 409`)<br>**4. Trazabilidad PDF:** $100\%$ descarga válida | **`2.67 s` prom. (`100%` SLA)**<br>**`100%` interceptado**<br>**`20/20` (`100%`, `0` colisiones)**<br>**`100%` (`%PDF-1.4`)** |
 
 ---
@@ -68,9 +68,9 @@ En cumplimiento de la retroalimentación metodológica de Sprint Review (Profeso
 | **`AAI-102` (`[INT-HU-23]`)** Agendamiento de Reuniones con Benjamín | **CA-1:** Detección automática de `solicita_reunion` en WhatsApp (`brain.js`), registro inicial en estado **`ingresada`**, y flujo **`ingresada` $\rightarrow$ `confirmada` $\rightarrow$ `completada`** (`#R-{id}`) | Unitaria + Integración | `test/hu23-reuniones-agenda.test.js` | **PASS** | `Evidencia_AAI_103_Backend_Reuniones_DB.png` (`2026-11-24`) |
 | **`AAI-102` (`[INT-HU-23]`)** Widget Calendario, Reglas Hábiles y Lista | **CA-2 / CA-4:** Reglas estrictas Lunes–Viernes (`09:00–12:00` y `14:00–18:00`; bloqueo de `04:00 AM`, colación `13:00`, Sáb/Dom y pasado con `HTTP 400`) y tabla sincronizada WhatsApp + Dashboard | Unitaria + Integración + E2E | `test/hu23-reuniones-agenda.test.js` | **PASS** | `real_dashboard_agenda.png` (`2026-12-12`) |
 | **`AAI-102` (`[INT-HU-23]`)** Bloqueo Anti-Topones | **CA-3:** Prevención atómica `FOR UPDATE` + índice único parcial `uq_reuniones_slot_activo` (`SQLSTATE 23505` $\rightarrow$ `HTTP 409 HORARIO_OCUPADO` + 3 sugerencias cercanas) | Unitaria + Integración + Vivo PG | `test/db-contrato.test.js` / `test/hu23-reuniones-agenda.test.js` | **PASS** | `Evidencia_AAI_105_Jest_Reuniones_Coverage.png` · `real_dashboard_agenda.png` (`2026-12-12`) |
-| **Cierre UX (`+ Nuevo Ticket`, Multi-hora `1–5h` y Drag & Drop)** | **CA-UX:** Alta manual `POST /api/tickets` con sucursal por folio, bloques consecutivos `1h–5h` sin cruzar colación, reprogramación Drag & Drop atómica y bandeja 4 filtros (`Pendientes`, `Agendados`, `Resueltos`, `Todos`) | Unitaria + Integración | `test/db-contrato.test.js` / `test/integracion.test.js` / `test/hu23-reuniones-agenda.test.js` | **PASS** | `real_jest_105_pass.png` · `real_dashboard_tickets.jpg` · `real_dashboard_agenda.png` (`2026-12-12`) |
+| **Cierre UX (`+ Nuevo Ticket`, Multi-hora `1–5h`, Sync WA-Tickets y Drag & Drop)** | **CA-UX:** Alta manual `POST /api/tickets`, bloques consecutivos `1h–5h` + sync `caso_id` <-> `agendado` desde WhatsApp, reprogramación Drag & Drop atómica y bandeja 4 filtros | Unitaria + Integración | `test/db-contrato.test.js` / `test/integracion.test.js` / `test/hu23-reuniones-agenda.test.js` | **PASS** | `real_jest_107_pass.png` · `real_dashboard_tickets.jpg` · `real_dashboard_agenda.png` (`2026-12-12`) |
 | **`AAI-98` (`[INT-TSK-03]`)** Concurrencia & Flujo S1+S2+S3 | **CA-1 / CA-4:** Prueba de estrés con $N = 20$ usuarios concurrentes en `POST /webhooks/meta` (`20/20` HTTP 200, `0` colisiones, SLA `100%` en `/api/metricas`) + integración S1+S2+S3 | Integración / Estrés | `test/sprint3.test.js` | **PASS** | `Evidencia_AAI_99_Concurrencia_N20_Jest.png` · `real_validacion_jest_panel.png` (`2026-12-12`) |
-| **Regresión S1, S2 y Fortaleza (`HU-01` a `HU-21`)** | **CA-Global:** Verificación HMAC-SHA256 webhook, memoria conversacional persistente (`DT-02`), derivación humana, botones interactivos Meta y arnés anti-alucinación | Unitaria + Integración | `test/interchile.test.js` / `test/arneses.test.js` / `test/integracion.test.js` / `test/memoria-persistente.test.js` / `test/fortalecimiento.test.js` | **PASS** | `real_jest_105_pass.png` (`2026-12-12 14:51`) |
+| **Regresión S1, S2 y Fortaleza (`HU-01` a `HU-21`)** | **CA-Global:** Verificación HMAC-SHA256 webhook, memoria conversacional persistente (`DT-02`), derivación humana, botones interactivos Meta y arnés anti-alucinación | Unitaria + Integración | `test/interchile.test.js` / `test/arneses.test.js` / `test/integracion.test.js` / `test/memoria-persistente.test.js` / `test/fortalecimiento.test.js` | **PASS** | `real_jest_107_pass.png` (`2026-12-12 16:54`) |
 
 ---
 
@@ -78,7 +78,7 @@ En cumplimiento de la retroalimentación metodológica de Sprint Review (Profeso
 
 | Indicador del Sprint Goal | Meta Comprometida | Resultado Verificado en Pruebas / Producción | Estado |
 | :--- | :---: | :--- | :---: |
-| **1. Latencia promedio de respuesta del bot** | $< 4.0\text{ s}$ (`< 4000 ms`) | **`100% SLA (< 4.0 s)`** verificado en ráfaga concurrente (`N=20`, suite completa `105/105` en `7.205 s`) | **CUMPLIDO (`100%`)** |
+| **1. Latencia promedio de respuesta del bot** | $< 4.0\text{ s}$ (`< 4000 ms`) | **`100% SLA (< 4.0 s)`** verificado en ráfaga concurrente (`N=20`, suite completa `107/107` en `7.154 s`) | **CUMPLIDO (`100%`)** |
 | **2. Efectividad del arnés anti-alucinaciones (Kronos)** | `100%` interceptado | **`100%`** de marcas/tipos/repuestos no verificados convertidos en `[dato por confirmar]` antes de responder | **CUMPLIDO (`100%`)** |
 | **3. Tasa de éxito en pruebas de estrés y concurrencia (`N=20`)** | `> 99%` sobre `20` usuarios | **`100%` (`20/20` respuestas HTTP 200, `20/20` sesiones aisladas, `0` colisiones)** | **CUMPLIDO (`100%`)** |
 | **4. Generación y descarga exitosa de fichas en PDF** | `100%` | **`100%` (`%PDF-1.4` válido en `< 5 ms`, verificado en Jest y descarga viva en Render Folio `#6` · `54.5 KB`)** | **CUMPLIDO (`100%`)** |

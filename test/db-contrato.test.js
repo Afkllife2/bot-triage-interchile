@@ -803,4 +803,55 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     const selActivoSql = mockQuery.mock.calls.map(c => String(c[0])).find(q => q.includes('INTERVAL \'60 minutes\''));
     expect(selActivoSql).toBeUndefined();
   });
+
+  test('crearReservaReunion vincula caso_id de WhatsApp y promueve casos_triage a agendado con duracion_bloques', async () => {
+    mockQuery.mockReset();
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ id: 12 }] }) // SELECT cliente
+      .mockResolvedValueOnce({ rows: [] }) // SELECT ocupadas FOR UPDATE
+      .mockResolvedValueOnce({ rows: [] }) // SELECT caso_id existente FOR UPDATE
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 88,
+          cliente_id: 12,
+          caso_id: 11,
+          cliente_nombre: 'Rodrigo Castañeda',
+          telefono: '56964361272',
+          fecha_reunion: DIA_HABIL_2,
+          hora_reunion: '11:00',
+          duracion_bloques: 2,
+          modalidad: 'Presencial',
+          detalle_modalidad: 'Los Salesianos 345, Villa Alemana',
+          motivo: 'Instalación de sistema de ventilación',
+          origen: 'whatsapp',
+          estado: 'ingresada',
+          created_at: '2026-12-12T19:41:00.000Z',
+          updated_at: '2026-12-12T19:41:00.000Z',
+        }],
+      }) // INSERT reuniones
+      .mockResolvedValueOnce({ rowCount: 1 }) // UPDATE casos_triage -> agendado
+      .mockResolvedValueOnce({}); // COMMIT
+
+    const res = await db.crearReservaReunion({
+      caso_id: 11,
+      cliente_nombre: 'Rodrigo Castañeda',
+      telefono: '56964361272',
+      fecha_reunion: DIA_HABIL_2,
+      hora_reunion: '11:00',
+      duracion_bloques: 2,
+      modalidad: 'Presencial',
+      detalle_modalidad: 'Los Salesianos 345, Villa Alemana',
+      motivo: 'Instalación de sistema de ventilación',
+      origen: 'whatsapp',
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.status).toBe(201);
+    expect(res.data.caso_id).toBe(11);
+    expect(res.data.duracion_bloques).toBe(2);
+    const updTicketSql = mockQuery.mock.calls.map(c => String(c[0])).find(q => q.includes('UPDATE public.casos_triage'));
+    expect(updTicketSql).toBeTruthy();
+    expect(updTicketSql).toContain("estado = 'agendado'");
+  });
 });

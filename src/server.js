@@ -307,11 +307,14 @@ app.post('/webhooks/meta', async (req, res) => {
               comuna: fichaEstructurada.sucursal_comuna,
               usarDefectoPresencial: true,
             });
+            const duracionRes = Math.min(5, Math.max(1, Number(fichaEstructurada.reunion_duracion_bloques) || 1));
             resultadoReunion = await db.crearReservaReunion({
+              caso_id: casoId || null,
               cliente_nombre: fichaEstructurada.cliente_nombre || `Cliente ${telefonoCliente}`,
               telefono: telefonoCliente,
               fecha_reunion: fichaEstructurada.reunion_fecha,
               hora_reunion: fichaEstructurada.reunion_hora,
+              duracion_bloques: duracionRes,
               modalidad: modalidadRes,
               detalle_modalidad: detalleModalidadRes,
               motivo: fichaEstructurada.sintoma_observacion || 'Reunión comercial con Benjamín Yáñez',
@@ -329,6 +332,7 @@ app.post('/webhooks/meta', async (req, res) => {
               mensajeFinal = construirMensajeReunionWhatsApp(mensajeFinal, resultadoReunion, {
                 fecha: fichaEstructurada.reunion_fecha,
                 hora: fichaEstructurada.reunion_hora,
+                duracion_bloques: Math.min(5, Math.max(1, Number(fichaEstructurada.reunion_duracion_bloques) || 1)),
                 modalidad: normalizarModalidad(fichaEstructurada.reunion_modalidad, { defecto: 'Online' }),
               });
             }
