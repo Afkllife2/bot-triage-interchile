@@ -632,6 +632,37 @@
       align-items: center;
       justify-content: flex-end;
     }
+    .ticket-cat-row {
+      display: flex;
+      gap: 0.3rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 4px;
+    }
+    .cat-filter-chip {
+      display: none;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      color: #78350f;
+      border-radius: 9999px;
+      padding: 0.24rem 0.65rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .cat-filter-chip.visible {
+      display: inline-flex;
+    }
+    .cat-filter-chip button {
+      background: transparent;
+      border: none;
+      color: inherit;
+      padding: 0 0.2rem;
+      font-size: 0.74rem;
+      font-weight: 800;
+      box-shadow: none;
+    }
     button.btn-success-soft {
       background: var(--green-soft);
       color: #065f46;
@@ -1381,21 +1412,21 @@
       <span class="stat-value" id="stat-total">—</span>
       <span class="stat-sub" id="stat-estados">En proceso / Agendados</span>
     </div>
-    <div class="stat-card alta" data-action="alta" onclick="cambiarVistaPrincipal('tickets'); filtrar('alta', document.getElementById('flt-alta'));">
+    <div class="stat-card alta" data-action="alta" onclick="cambiarVistaPrincipal('tickets'); filtrar('alta', null);">
       <div class="stat-top">
         <span class="stat-label">Urgencias</span>
         <span class="stat-num">02</span>
       </div>
       <span class="stat-value" id="stat-alta">—</span>
-      <span class="stat-sub">Prioridad Alta en curso</span>
+      <span class="stat-sub">Prioridad Alta pendientes</span>
     </div>
-    <div class="stat-card humano" data-action="humano" onclick="cambiarVistaPrincipal('tickets'); filtrar('humano', document.getElementById('flt-humano'));">
+    <div class="stat-card humano" data-action="humano" onclick="cambiarVistaPrincipal('tickets'); filtrar('humano', null);">
       <div class="stat-top">
-        <span class="stat-label">Evaluación Humana</span>
+        <span class="stat-label">Por Evaluar</span>
         <span class="stat-num">03</span>
       </div>
       <span class="stat-value" id="stat-humano">—</span>
-      <span class="stat-sub">Proyectos o por confirmar</span>
+      <span class="stat-sub">Proyectos o por cotizar</span>
     </div>
     <div class="stat-card normal" data-action="agenda" onclick="cambiarVistaPrincipal('agenda')" title="Abrir Agenda Semanal de Benjamín">
       <div class="stat-top">
@@ -1462,14 +1493,12 @@
       <div class="toolbar-right">
         <input id="ticket-search" type="search" class="search-input" placeholder="🔍 Buscar cliente, comuna o #folio..." oninput="aplicarFiltroActual()" />
         <div class="filters">
-          <button id="flt-activos" class="filter-btn active" onclick="filtrar('activos', this)">🔥 Por atender</button>
-          <button id="flt-en-proceso" class="filter-btn" onclick="filtrar('en_proceso', this)">⏳ En proceso</button>
-          <button id="flt-alta" class="filter-btn" onclick="filtrar('alta', this)">🔴 Urgentes</button>
-          <button id="flt-humano" class="filter-btn" onclick="filtrar('humano', this)">🟡 Evaluar</button>
+          <button id="flt-activos" class="filter-btn active" onclick="filtrar('activos', this)">⏳ Pendientes</button>
           <button id="flt-agendado" class="filter-btn" onclick="filtrar('agendado', this)">📅 Agendados</button>
           <button id="flt-resuelto" class="filter-btn" onclick="filtrar('resuelto', this)">✅ Resueltos</button>
           <button id="flt-todos" class="filter-btn" onclick="filtrar('todos', this)">Todos</button>
         </div>
+        <span id="ticket-cat-chip" class="cat-filter-chip"></span>
       </div>
     </div>
 
@@ -2019,25 +2048,22 @@
 
   function actualizarEstadisticas(tickets) {
     const total = tickets.length;
+    const pendientes = tickets.filter(t => t.estado === 'en_proceso' || t.estado === 'derivado').length;
     const activos = tickets.filter(t => t.estado !== 'resuelto').length;
-    const enProceso = tickets.filter(t => t.estado === 'en_proceso' || t.estado === 'derivado').length;
     const alta = tickets.filter(t => (t.prioridad_sugerida || '').toLowerCase().includes('alta') && t.estado !== 'resuelto').length;
-    const humano = tickets.filter(t => t.requiere_humano && t.estado !== 'resuelto').length;
+    const evaluar = tickets.filter(t => t.estado !== 'resuelto' && (t.requiere_humano || typeof t.cotizacion_total !== 'number')).length;
     const agendados = tickets.filter(t => t.estado === 'agendado').length;
     const resueltos = tickets.filter(t => t.estado === 'resuelto').length;
 
     document.getElementById('stat-total').textContent = total;
     document.getElementById('stat-alta').textContent = alta;
-    document.getElementById('stat-humano').textContent = humano;
-    document.getElementById('stat-estados').textContent = `${enProceso} pend. · ${agendados} agend. · ${resueltos} res.`;
+    document.getElementById('stat-humano').textContent = evaluar;
+    document.getElementById('stat-estados').textContent = `${pendientes} pend. · ${agendados} agend. · ${resueltos} res.`;
     const tabT = document.getElementById('tab-btn-tickets');
-    if (tabT) tabT.textContent = activos > 0 ? `📋 Tickets (${activos} activos)` : `📋 Tickets (${total})`;
+    if (tabT) tabT.textContent = pendientes > 0 ? `📋 Tickets (${pendientes} pend.)` : `📋 Tickets (${total})`;
 
     const labels = {
-      'flt-activos': `🔥 Por atender (${activos})`,
-      'flt-en-proceso': `⏳ En proceso (${enProceso})`,
-      'flt-alta': `🔴 Urgentes (${alta})`,
-      'flt-humano': `🟡 Evaluar (${humano})`,
+      'flt-activos': `⏳ Pendientes (${pendientes})`,
       'flt-agendado': `📅 Agendados (${agendados})`,
       'flt-resuelto': `✅ Resueltos (${resueltos})`,
       'flt-todos': `Todos (${total})`,
@@ -2052,7 +2078,39 @@
     filtroActual = tipo;
     document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
+    const chip = document.getElementById('ticket-cat-chip');
+    if (chip) {
+      if (tipo === 'alta') {
+        chip.innerHTML = `Mostrando: 🔴 Urgentes <button type="button" onclick="filtrar('activos', document.getElementById('flt-activos'))" title="Quitar filtro">✕</button>`;
+        chip.classList.add('visible');
+      } else if (tipo === 'humano') {
+        chip.innerHTML = `Mostrando: 🟡 Por Evaluar <button type="button" onclick="filtrar('activos', document.getElementById('flt-activos'))" title="Quitar filtro">✕</button>`;
+        chip.classList.add('visible');
+      } else {
+        chip.innerHTML = '';
+        chip.classList.remove('visible');
+      }
+    }
     aplicarFiltroActual();
+  }
+
+  function categoriaTicketHTML(t) {
+    const esAlta = (t.prioridad_sugerida || '').toLowerCase().includes('alta');
+    const esResuelto = t.estado === 'resuelto';
+    const porEvaluar = !esResuelto && (t.requiere_humano || typeof t.cotizacion_total !== 'number');
+    const motivo = String(t.motivo_principal || '').toLowerCase();
+    let tipoChip = '';
+    if (motivo.includes('proyecto')) tipoChip = '<span class="badge badge-derivado" style="font-size:0.65rem">🏢 Proyecto</span>';
+    else if (motivo.includes('falla')) tipoChip = '<span class="badge badge-ingresada" style="font-size:0.65rem">⚠️ Falla Técnica</span>';
+    else if (motivo.includes('mantenci')) tipoChip = '<span class="badge badge-normal" style="font-size:0.65rem">🔧 Mantención</span>';
+    else if (motivo.includes('instalaci')) tipoChip = '<span class="badge badge-derivado" style="font-size:0.65rem">🏗️ Instalación</span>';
+    else if (t.motivo_principal) tipoChip = `<span class="badge badge-derivado" style="font-size:0.65rem">${esc(t.motivo_principal)}</span>`;
+
+    const tags = [];
+    if (esAlta && !esResuelto) tags.push('<span class="badge badge-alta" style="font-size:0.65rem">🔴 Urgente</span>');
+    if (porEvaluar) tags.push('<span class="badge badge-humano" style="font-size:0.65rem">🟡 Por evaluar</span>');
+    if (tipoChip) tags.push(tipoChip);
+    return tags.join('');
   }
 
   function prioridadOperativaTicket(t) {
@@ -2066,11 +2124,11 @@
 
   function aplicarFiltroActual() {
     let filtrados = [...todosLosTickets];
-    if (filtroActual === 'activos') filtrados = filtrados.filter(t => t.estado !== 'resuelto');
-    if (filtroActual === 'en_proceso') filtrados = filtrados.filter(t => t.estado === 'en_proceso' || t.estado === 'derivado');
-    if (filtroActual === 'derivado') filtrados = filtrados.filter(t => t.estado === 'derivado');
-    if (filtroActual === 'alta') filtrados = filtrados.filter(t => (t.prioridad_sugerida || '').toLowerCase().includes('alta'));
-    if (filtroActual === 'humano') filtrados = filtrados.filter(t => t.requiere_humano);
+    if (filtroActual === 'activos' || filtroActual === 'en_proceso') {
+      filtrados = filtrados.filter(t => t.estado === 'en_proceso' || t.estado === 'derivado');
+    }
+    if (filtroActual === 'alta') filtrados = filtrados.filter(t => (t.prioridad_sugerida || '').toLowerCase().includes('alta') && t.estado !== 'resuelto');
+    if (filtroActual === 'humano') filtrados = filtrados.filter(t => t.estado !== 'resuelto' && (t.requiere_humano || typeof t.cotizacion_total !== 'number'));
     if (filtroActual === 'agendado') filtrados = filtrados.filter(t => t.estado === 'agendado');
     if (filtroActual === 'resuelto') filtrados = filtrados.filter(t => t.estado === 'resuelto');
 
@@ -2088,6 +2146,9 @@
           t.equipo_tipo,
           t.equipo_marca,
           t.sintoma_observacion,
+          t.prioridad_sugerida,
+          (t.prioridad_sugerida || '').toLowerCase().includes('alta') ? 'urgente' : '',
+          (t.requiere_humano || typeof t.cotizacion_total !== 'number') ? 'evaluar por evaluar' : '',
         ].filter(Boolean).join(' ').toLowerCase();
         return hay.includes(q);
       });
@@ -2151,8 +2212,7 @@
 
       const msgMapa = {
         resuelto: `✅ Ticket #${id} marcado como resuelto.`,
-        derivado: `👤 Ticket #${id} marcado como derivado.`,
-        en_proceso: `⏳ Ticket #${id} reabierto en proceso.`,
+        en_proceso: `⏳ Ticket #${id} movido a Pendientes.`,
       };
       mostrarToast(msgMapa[nuevoEstado] || `✅ Ticket #${id} actualizado a "${nuevoEstado}".`, 'ok');
     } catch (e) {
@@ -2194,12 +2254,14 @@
       emptyEl.style.display = 'block';
       const q = (document.getElementById('ticket-search')?.value || '').trim();
       const resCount = todosLosTickets.filter(t => t.estado === 'resuelto').length;
+      const agCount = todosLosTickets.filter(t => t.estado === 'agendado').length;
       if (filtroActual === 'activos' && !q && todosLosTickets.length > 0) {
-        emptyText.textContent = '🎉 ¡Todo al día! No tienes solicitudes pendientes por atender.';
+        emptyText.textContent = '🎉 ¡Sin tickets pendientes por responder!';
         if (emptyExtra) {
-          emptyExtra.innerHTML = resCount > 0
-            ? `<button type="button" class="btn-secondary" onclick="filtrar('resuelto', document.getElementById('flt-resuelto'))">Ver los ${resCount} resuelto(s) →</button>`
-            : '';
+          const btns = [];
+          if (agCount > 0) btns.push(`<button type="button" class="btn-secondary" onclick="filtrar('agendado', document.getElementById('flt-agendado'))">Ver ${agCount} agendado(s) →</button>`);
+          if (resCount > 0) btns.push(`<button type="button" class="btn-secondary" onclick="filtrar('resuelto', document.getElementById('flt-resuelto'))">Ver ${resCount} resuelto(s) →</button>`);
+          emptyExtra.innerHTML = `<div style="display:flex;gap:0.45rem;justify-content:center;flex-wrap:wrap">${btns.join('')}</div>`;
         }
       } else {
         emptyText.textContent = 'No hay tickets que coincidan con el filtro o búsqueda.';
@@ -2215,8 +2277,8 @@
     tbody.innerHTML = '';
 
     const badgeEstadoMapa = {
-      en_proceso: { cls: 'badge-ingresada', lbl: '⏳ En proceso' },
-      derivado: { cls: 'badge-derivado', lbl: '👤 Derivado' },
+      en_proceso: { cls: 'badge-ingresada', lbl: '⏳ Pendiente' },
+      derivado: { cls: 'badge-ingresada', lbl: '⏳ Pendiente' },
       agendado: { cls: 'badge-normal', lbl: '📅 Agendado' },
       resuelto: { cls: 'badge-normal', lbl: '✅ Resuelto' },
     };
@@ -2272,10 +2334,8 @@
       fila.innerHTML = `
         <td>
           <div class="ticket-folio-num">#${idNum}</div>
-          <div style="display:flex;gap:0.25rem;flex-wrap:wrap;margin-top:3px">
-            <span class="badge ${stMeta.cls}" style="font-size:0.65rem">${stMeta.lbl}</span>
-            ${esAlta ? '<span class="badge badge-alta" style="font-size:0.64rem">🔴 Alta</span>' : ''}
-            ${t.requiere_humano && !esResuelto ? '<span class="badge badge-humano" style="font-size:0.64rem">🟡 Evaluar</span>' : ''}
+          <div style="margin-top:3px">
+            <span class="badge ${stMeta.cls}" style="font-size:0.66rem">${stMeta.lbl}</span>
           </div>
           <div class="ticket-subline">${fecha}</div>
         </td>
@@ -2290,6 +2350,7 @@
             ${cotizacionBadge}
           </div>
           ${sintoma ? `<div class="ticket-subline">${sintoma}</div>` : ''}
+          <div class="ticket-cat-row">${categoriaTicketHTML(t)}</div>
           ${(() => {
             if (!fechaVisitaLegible) return '';
             const rVin = todasLasReuniones.find(rv => Number(rv.caso_id) === idNum && rv.estado !== 'cancelada');
@@ -2322,8 +2383,8 @@
     const esAlta = (t.prioridad_sugerida || '').toLowerCase().includes('alta');
     const esResuelto = t.estado === 'resuelto';
     const estadoMap = {
-      en_proceso: '⏳ En proceso',
-      derivado: '👤 Derivado',
+      en_proceso: '⏳ Pendiente',
+      derivado: '⏳ Pendiente',
       agendado: '📅 Agendado',
       resuelto: '✅ Resuelto',
     };
@@ -2340,7 +2401,8 @@
     bodyEl.innerHTML = `
       <div><strong>Cliente:</strong> ${esc(t.cliente_nombre || t.nombre_completo || 'Cliente InterChile')} ${telDigits.length >= 8 ? `· <a href="https://wa.me/${esc(telDigits)}" target="_blank" rel="noopener" style="color:#065f46;font-weight:700">💬 ${esc(telVisual)}</a>` : `· ${esc(telVisual)}`}</div>
       <div><strong>Dirección / Comuna:</strong> ${esc(dirTxt)}</div>
-      <div><strong>Estado:</strong> <span class="badge ${esResuelto ? 'badge-normal' : t.estado === 'derivado' ? 'badge-derivado' : 'badge-ingresada'}">${esc(estadoMap[t.estado] || t.estado)}</span> · <strong>Prioridad:</strong> <span class="badge ${esAlta ? 'badge-alta' : 'badge-normal'}">${esc(t.prioridad_sugerida || 'Normal')}</span>${t.requiere_humano ? ' · <span class="badge badge-humano">🟡 Evaluación humana</span>' : ''}</div>
+      <div><strong>Estado:</strong> <span class="badge ${esResuelto ? 'badge-normal' : t.estado === 'agendado' ? 'badge-normal' : 'badge-ingresada'}">${esc(estadoMap[t.estado] || '⏳ Pendiente')}</span></div>
+      <div><strong>Categorías:</strong> <span class="ticket-cat-row" style="display:inline-flex;margin-top:0">${categoriaTicketHTML(t)}</span></div>
       <div><strong>Equipo / Servicio:</strong> ${esc(equipoTxt)}</div>
       <div><strong>Detalle / Síntoma:</strong> ${esc(t.sintoma_observacion || 'Sin detalle adicional')}</div>
       <div><strong>Estimación referencial:</strong> ${typeof t.cotizacion_total === 'number' ? `<strong>${formatearCLP(t.cotizacion_total)}</strong> (Neto + IVA 19%)` : 'Por evaluar / cotizar según visita'}</div>
@@ -2359,15 +2421,12 @@
     const btns = [];
     if (!esResuelto) {
       btns.push(`<button type="button" onclick="cerrarModalDetalleTicket();abrirModalVisitaTicket(${Number(t.id)})">📅 ${t.fecha_visita ? 'Mover Visita' : 'Agendar Visita'}</button>`);
-      if (t.estado !== 'derivado') {
-        btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleTicket();cambiarEstadoTicketRapido(${Number(t.id)}, 'derivado', '${esc(t.updated_at || '')}')">👤 Derivar</button>`);
-      }
-      if (t.estado === 'agendado' || t.estado === 'derivado') {
-        btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleTicket();cambiarEstadoTicketRapido(${Number(t.id)}, 'en_proceso', '${esc(t.updated_at || '')}')">⏳ Volver a En proceso</button>`);
+      if (t.estado === 'agendado') {
+        btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleTicket();cambiarEstadoTicketRapido(${Number(t.id)}, 'en_proceso', '${esc(t.updated_at || '')}')">↩ Volver a Pendiente</button>`);
       }
       btns.push(`<button type="button" class="btn-success-soft" onclick="cerrarModalDetalleTicket();cambiarEstadoTicketRapido(${Number(t.id)}, 'resuelto', '${esc(t.updated_at || '')}')">✅ ${t.estado === 'agendado' ? 'Completar' : 'Marcar Resuelto'}</button>`);
     } else {
-      btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleTicket();cambiarEstadoTicketRapido(${Number(t.id)}, 'en_proceso', '${esc(t.updated_at || '')}')">↩ Reabrir Ticket</button>`);
+      btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleTicket();cambiarEstadoTicketRapido(${Number(t.id)}, 'en_proceso', '${esc(t.updated_at || '')}')">↩ Reabrir Pendiente</button>`);
     }
     btns.push(`<button type="button" class="btn-secondary" onclick="descargarPdfTicket(${Number(t.id)})">📄 Ficha PDF</button>`);
     btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleTicket()">Cerrar</button>`);
