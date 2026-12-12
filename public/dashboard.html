@@ -777,6 +777,19 @@
       color: var(--red);
       opacity: 0.72;
     }
+    button.cal-meeting-card.es-visita {
+      border-left: 3px solid var(--brand);
+    }
+    .visit-context-box {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--brand);
+      border-radius: 10px;
+      padding: 0.62rem 0.8rem;
+      margin-bottom: 0.78rem;
+      font-size: 0.76rem;
+      line-height: 1.4;
+    }
     button.cal-meeting-card:hover {
       filter: brightness(0.97);
       transform: translateY(-1px);
@@ -1419,6 +1432,46 @@
     </div>
   </div>
 
+  <!-- MODAL: AGENDAR VISITA TÉCNICA DESDE TICKET (Conectado 1:1 con Agenda Benjamín) -->
+  <div id="modal-visita-ticket" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-visita-title" onclick="if(event.target===this)cerrarModalVisitaTicket()">
+    <div class="modal-dialog">
+      <div class="agenda-card-header">
+        <div>
+          <span id="modal-visita-title" class="agenda-card-title">🔧 Agendar Visita Técnica</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.45rem">
+          <span id="visita-hora-seleccionada" class="badge badge-derivado">Elige bloque</span>
+          <button type="button" class="btn-secondary btn-row" onclick="cerrarModalVisitaTicket()" aria-label="Cerrar">✕</button>
+        </div>
+      </div>
+
+      <div id="visita-ticket-resumen" class="visit-context-box"></div>
+
+      <div class="agenda-form-row">
+        <div class="agenda-field">
+          <label for="visita-fecha">Fecha visita (Lun–Vie)</label>
+          <input type="date" id="visita-fecha" class="agenda-input" onchange="actualizarDisponibilidadVisitaModal()" />
+        </div>
+        <div class="agenda-field">
+          <label for="visita-direccion">Dirección / Comuna terreno</label>
+          <input type="text" id="visita-direccion" class="agenda-input" placeholder="Ej: Av. Providencia 1234" />
+        </div>
+      </div>
+
+      <div class="agenda-field">
+        <div class="field-label-row">
+          <label>Disponibilidad unificada Benjamín (09–12 · 14–18 hrs)</label>
+          <span id="visita-disp-badge" class="badge badge-normal">9 / 9 libres</span>
+        </div>
+        <div id="visita-slots" class="slots-grid" role="group" aria-label="Horarios disponibles Benjamín"></div>
+      </div>
+
+      <div id="visita-feedback" class="agenda-feedback" role="alert"></div>
+
+      <button type="button" id="btn-confirmar-visita" style="width:100%;justify-content:center" onclick="confirmarVisitaTicketModal()">📅 Agendar Visita en Agenda Benjamín</button>
+    </div>
+  </div>
+
   <!-- MODAL: DETALLE Y GESTIÓN DE REUNIÓN EXISTENTE -->
   <div id="modal-detalle-reunion" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-det-title" onclick="if(event.target===this)cerrarModalDetalleReunion()">
     <div class="modal-dialog">
@@ -1624,10 +1677,10 @@
 
   function toggleInputFechaVisita(id) {
     const sel = document.getElementById(`estado-${id}`);
-    const dateInput = document.getElementById(`fecha-${id}`);
-    if (!sel || !dateInput) return;
-    const mostrar = sel.value === 'agendado' || Boolean(dateInput.value);
-    dateInput.style.display = mostrar ? 'inline-block' : 'none';
+    if (!sel) return;
+    if (sel.value === 'agendado') {
+      abrirModalVisitaTicket(id);
+    }
   }
 
   async function cargarTodo() {
@@ -1776,20 +1829,15 @@
     const sel = document.getElementById(`estado-${id}`);
     const dateInput = document.getElementById(`fecha-${id}`);
     const estado = sel.value;
-    const tieneFechaParcial = Boolean(dateInput.validity && dateInput.validity.badInput);
-    const fechaVal = (!tieneFechaParcial && dateInput.value) ? new Date(dateInput.value).toISOString() : null;
+    const tieneFechaParcial = Boolean(dateInput?.validity && dateInput.validity.badInput);
+    const fechaValRaw = (!tieneFechaParcial && dateInput?.value) ? new Date(dateInput.value).toISOString() : null;
 
-    if (estado === 'agendado' && (!fechaVal || tieneFechaParcial)) {
-      dateInput.style.display = 'inline-block';
-      mostrarToast(
-        tieneFechaParcial
-          ? `⚠️ En el Ticket #${id} falta completar la hora exacta (HH:mm) junto a la fecha de visita.`
-          : `⚠️ Para agendar el Ticket #${id} debes indicar fecha y hora exacta de visita.`,
-        'warn'
-      );
-      dateInput.focus();
+    if (estado === 'agendado' && (!fechaValRaw || tieneFechaParcial)) {
+      abrirModalVisitaTicket(id);
       return;
     }
+
+    const fechaVal = (estado === 'en_proceso' || estado === 'derivado') ? null : fechaValRaw;
 
     try {
       const res = await fetch(`/api/tickets/${id}`, {
@@ -1804,8 +1852,7 @@
       const json = await res.json();
       if (res.status === 409) {
         if (json.code === 'horario_visita_ocupado') {
-          mostrarToast(`⚠️ ${json.error || 'Ya existe otra visita técnica agendada en ese bloque horario.'}`, 'warn');
-          dateInput.focus();
+          mostrarToast(`⚠️ ${json.error || 'Ya existe otra cita o visita agendada en ese bloque horario.'}`, 'warn');
           return;
         }
         if (!_autoRetry && json.current && json.current.updated_at) {
@@ -1831,6 +1878,7 @@
       actualizarEstadisticas(todosLosTickets);
       aplicarFiltroActual();
       cargarMetricas();
+      cargarReuniones();
       document.getElementById('last-update').textContent = new Date().toLocaleTimeString('es-CL', { hour:'2-digit', minute:'2-digit' });
 
       const visitaTxt = json.data?.fecha_visita ? ` · Visita: ${formatVisitaLegible(json.data.fecha_visita)}` : '';
@@ -1932,10 +1980,11 @@
               <option value="agendado" ${t.estado === 'agendado' ? 'selected' : ''}>Agendado</option>
               <option value="resuelto" ${t.estado === 'resuelto' ? 'selected' : ''}>Resuelto</option>
             </select>
-            <input id="fecha-${t.id}" type="datetime-local" class="date-input" style="display:${mostrarFechaInput ? 'inline-block' : 'none'}" value="${fechaVisitaLocal}" />
-            <button class="btn-row" onclick="guardarEstadoTicket(${t.id}, '${esc(t.updated_at || '')}')">Guardar</button>
+            <input id="fecha-${t.id}" type="hidden" value="${esc(t.fecha_visita || '')}" />
+            <button type="button" class="btn-secondary btn-row" onclick="abrirModalVisitaTicket(${t.id})" title="Elegir bloque en Agenda de Benjamín">${fechaVisitaLegible ? '📅 Reagendar' : '📅 Agendar'}</button>
+            <button type="button" class="btn-row" onclick="guardarEstadoTicket(${t.id}, '${esc(t.updated_at || '')}')">Guardar</button>
           </div>
-          ${fechaVisitaLegible ? `<div style="margin-top:3px;font-size:0.71rem;font-weight:600;color:var(--sky-ink)">📅 Visita: ${esc(fechaVisitaLegible)}</div>` : ''}
+          ${fechaVisitaLegible ? `<div style="margin-top:3px;font-size:0.71rem;font-weight:600;color:var(--sky-ink)">📅 Agenda Benjamín: ${esc(fechaVisitaLegible)}</div>` : ''}
         </td>
         <td>
           <button class="btn-secondary btn-row" onclick="descargarPdfTicket(${t.id})">📄 PDF</button>
@@ -2171,16 +2220,26 @@
       r.estado === 'confirmada' ? '✓ confirmada' :
       r.estado === 'completada' ? '✔ completada' : r.estado;
 
-    titleEl.textContent = `Reunión #R-${r.id} · ${r.fecha_reunion} (${r.hora_reunion} hrs)`;
+    const esVisita = Boolean(r.caso_id);
+    const origenLabel = esVisita
+      ? `🔧 Visita Ticket #${Number(r.caso_id)}`
+      : (esWa ? '📱 WhatsApp' : '🖥️ Web');
+
+    titleEl.textContent = esVisita
+      ? `Visita Técnica #R-${r.id} (Ticket #${r.caso_id}) · ${r.fecha_reunion} (${r.hora_reunion} hrs)`
+      : `Reunión #R-${r.id} · ${r.fecha_reunion} (${r.hora_reunion} hrs)`;
     bodyEl.innerHTML = `
       <div><strong>Cliente:</strong> ${esc(r.cliente_nombre || 'Cliente InterChile')} ${r.telefono ? `· <span style="font-family:monospace">${esc(formatearTelefonoVisual(r.telefono))}</span>` : ''}</div>
-      <div><strong>Estado:</strong> <span class="badge ${r.estado === 'confirmada' ? 'badge-normal' : r.estado === 'cancelada' ? 'badge-cancelada' : r.estado === 'completada' ? 'badge-derivado' : 'badge-ingresada'}">${esc(estadoLabel)}</span> · <strong>Origen:</strong> ${esWa ? '📱 WhatsApp' : '🖥️ Web'}</div>
+      <div><strong>Estado:</strong> <span class="badge ${r.estado === 'confirmada' ? 'badge-normal' : r.estado === 'cancelada' ? 'badge-cancelada' : r.estado === 'completada' ? 'badge-derivado' : 'badge-ingresada'}">${esc(estadoLabel)}</span> · <strong>Origen:</strong> ${origenLabel}</div>
       <div><strong>Modalidad:</strong> ${esPresencial ? '📍 Presencial' : '💻 Online'}</div>
       ${formatearDetalleModalidadHTML(r)}
       <div><strong>Motivo:</strong> ${esc(r.motivo || 'Evaluación comercial con Benjamín Yáñez')}</div>
     `;
 
     const btns = [];
+    if (esVisita) {
+      btns.push(`<button type="button" class="btn-secondary" onclick="verTicketDesdeAgenda(${Number(r.caso_id)})">📋 Ver Ticket #${Number(r.caso_id)}</button>`);
+    }
     if (r.estado === 'ingresada') {
       btns.push(`<button type="button" onclick="cerrarModalDetalleReunion();cambiarEstadoReunion(${Number(r.id)}, 'confirmada')">✓ Confirmar cita</button>`);
     }
@@ -2193,6 +2252,225 @@
     btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleReunion()">Cerrar</button>`);
     actEl.innerHTML = btns.join('');
     modal.classList.add('open');
+  }
+
+  function verTicketDesdeAgenda(casoId) {
+    cerrarModalDetalleReunion();
+    cambiarVistaPrincipal('tickets');
+    const srch = document.getElementById('ticket-search');
+    if (srch) {
+      srch.value = '#' + casoId;
+    }
+    filtrar('todos', document.querySelector('.filter-btn'));
+  }
+
+  let visitaTicketIdActual = null;
+  let horaSeleccionadaVisita = '';
+
+  function chileFechaHoraAIsoUTC(fechaIso, horaHHmm) {
+    const [y, m, d] = fechaIso.split('-').map(Number);
+    const [hh, mm] = horaHHmm.split(':').map(Number);
+    const guessUtc = Date.UTC(y, m - 1, d, hh, mm, 0);
+    for (const offsetHours of [3, 4, 5, 2]) {
+      const candidate = new Date(guessUtc + offsetHours * 3600000);
+      const chk = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Santiago',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false,
+      }).formatToParts(candidate);
+      const get = (tp) => chk.find(p => p.type === tp)?.value;
+      const chH = get('hour') === '24' ? '00' : get('hour');
+      if (`${get('year')}-${get('month')}-${get('day')}` === fechaIso && `${chH}:${get('minute')}` === horaHHmm) {
+        return candidate.toISOString();
+      }
+    }
+    return new Date(`${fechaIso}T${horaHHmm}:00-03:00`).toISOString();
+  }
+
+  async function abrirModalVisitaTicket(ticketId) {
+    const t = todosLosTickets.find(item => Number(item.id) === Number(ticketId));
+    if (!t) return;
+    visitaTicketIdActual = Number(t.id);
+    horaSeleccionadaVisita = '';
+
+    const fb = document.getElementById('visita-feedback');
+    if (fb) fb.className = 'agenda-feedback';
+
+    const titleEl = document.getElementById('modal-visita-title');
+    if (titleEl) titleEl.textContent = `🔧 Agendar Visita Técnica — Ticket #${t.id}`;
+
+    const resEl = document.getElementById('visita-ticket-resumen');
+    if (resEl) {
+      const equipoTxt = [t.motivo_principal, t.equipo_tipo, t.equipo_marca].filter(Boolean).join(' · ') || 'Servicio HVAC';
+      const montoTxt = typeof t.cotizacion_total === 'number' ? formatearCLP(t.cotizacion_total) : 'Evaluación técnica';
+      resEl.innerHTML = `
+        <div><strong>Cliente:</strong> ${esc(t.cliente_nombre || t.nombre_completo || 'Cliente InterChile')} · <span style="font-family:monospace">${esc(formatearTelefonoVisual(t.telefono))}</span></div>
+        <div><strong>Servicio:</strong> ${esc(equipoTxt)} · <strong>Est.:</strong> ${montoTxt}</div>
+      `;
+    }
+
+    const dirInp = document.getElementById('visita-direccion');
+    if (dirInp) {
+      dirInp.value = [t.sucursal_direccion, t.sucursal_comuna].filter(Boolean).join(', ') || '';
+    }
+
+    const hoyUI = fechaHoyChileUI();
+    let defaultFecha = proximoDiaHabilUI(hoyUI);
+    if (t.fecha_visita) {
+      const dv = new Date(t.fecha_visita);
+      if (!Number.isNaN(dv.getTime())) {
+        try {
+          const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', hour12: false,
+          }).formatToParts(dv);
+          const get = (tp) => parts.find(p => p.type === tp)?.value || '00';
+          const fTicket = `${get('year')}-${get('month')}-${get('day')}`;
+          const hTicket = `${get('hour') === '24' ? '00' : get('hour')}:00`;
+          if (fTicket >= hoyUI) {
+            defaultFecha = fTicket;
+            horaSeleccionadaVisita = BLOQUES_POR_DEFECTO.includes(hTicket) ? hTicket : '';
+          }
+        } catch (_) {}
+      }
+    }
+
+    const fechaInp = document.getElementById('visita-fecha');
+    if (fechaInp) {
+      fechaInp.min = hoyUI;
+      fechaInp.value = defaultFecha;
+    }
+
+    document.getElementById('modal-visita-ticket')?.classList.add('open');
+    await actualizarDisponibilidadVisitaModal();
+  }
+
+  function cerrarModalVisitaTicket() {
+    document.getElementById('modal-visita-ticket')?.classList.remove('open');
+    if (visitaTicketIdActual) {
+      const t = todosLosTickets.find(item => Number(item.id) === Number(visitaTicketIdActual));
+      const sel = document.getElementById(`estado-${visitaTicketIdActual}`);
+      if (t && sel) sel.value = t.estado;
+    }
+  }
+
+  function seleccionarBloqueVisita(hora) {
+    horaSeleccionadaVisita = hora || '';
+    const pill = document.getElementById('visita-hora-seleccionada');
+    if (pill) pill.textContent = horaSeleccionadaVisita ? `🕒 ${horaSeleccionadaVisita} hrs` : 'Elige bloque';
+    document.querySelectorAll('#visita-slots .slot-btn').forEach(btn => {
+      btn.classList.toggle('selected', btn.dataset.hora === horaSeleccionadaVisita);
+    });
+  }
+
+  async function actualizarDisponibilidadVisitaModal() {
+    const fecha = (document.getElementById('visita-fecha')?.value || '').trim();
+    const cont = document.getElementById('visita-slots');
+    const dispBadge = document.getElementById('visita-disp-badge');
+    const fb = document.getElementById('visita-feedback');
+    if (!cont || !fecha) return;
+
+    if (esFinDeSemanaUI(fecha)) {
+      if (fb) {
+        fb.className = 'agenda-feedback visible err';
+        fb.textContent = `⚠️ El ${fecha} es fin de semana. Benjamín atiende de lunes a viernes (09:00–12:00 / 14:00–18:00).`;
+      }
+      cont.innerHTML = '';
+      if (dispBadge) { dispBadge.textContent = '0 / 9 libres'; dispBadge.className = 'badge badge-alta'; }
+      return;
+    }
+    if (fb && fb.classList.contains('err')) fb.className = 'agenda-feedback';
+
+    // Consultar disponibilidad real en tiempo real para el día elegido
+    let ocupadosLista = todasLasReuniones
+      .filter(r => r.fecha_reunion === fecha && r.estado !== 'cancelada' && Number(r.caso_id) !== Number(visitaTicketIdActual))
+      .map(r => r.hora_reunion);
+    try {
+      const qs = new URLSearchParams({ fecha, todos: 'true' });
+      const res = await fetch('/api/reuniones?' + qs.toString(), { headers: headersAutenticados() });
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        todasLasReuniones = json.data || todasLasReuniones;
+        ocupadosLista = todasLasReuniones
+          .filter(r => r.fecha_reunion === fecha && r.estado !== 'cancelada' && Number(r.caso_id) !== Number(visitaTicketIdActual))
+          .map(r => r.hora_reunion);
+      }
+    } catch (_) {}
+
+    const ocupadosSet = new Set(ocupadosLista);
+    const libresCount = BLOQUES_POR_DEFECTO.filter(h => !ocupadosSet.has(h)).length;
+    if (dispBadge) {
+      dispBadge.textContent = `${libresCount} / 9 libres`;
+      dispBadge.className = 'badge ' + (libresCount > 0 ? 'badge-normal' : 'badge-alta');
+    }
+    if (horaSeleccionadaVisita && ocupadosSet.has(horaSeleccionadaVisita)) {
+      seleccionarBloqueVisita('');
+    } else {
+      seleccionarBloqueVisita(horaSeleccionadaVisita);
+    }
+
+    cont.innerHTML = '';
+    BLOQUES_POR_DEFECTO.forEach(hora => {
+      const ocupado = ocupadosSet.has(hora);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.hora = hora;
+      btn.className = 'slot-btn' + (ocupado ? ' ocupado' : '') + (!ocupado && hora === horaSeleccionadaVisita ? ' selected' : '');
+      btn.textContent = ocupado ? `${hora} Ocup.` : hora;
+      btn.disabled = ocupado;
+      if (!ocupado) btn.onclick = () => seleccionarBloqueVisita(hora);
+      cont.appendChild(btn);
+    });
+  }
+
+  async function confirmarVisitaTicketModal() {
+    const t = todosLosTickets.find(item => Number(item.id) === Number(visitaTicketIdActual));
+    if (!t) return;
+    const fecha = (document.getElementById('visita-fecha')?.value || '').trim();
+    const direccion = (document.getElementById('visita-direccion')?.value || '').trim();
+    const fb = document.getElementById('visita-feedback');
+
+    if (!fecha || esFinDeSemanaUI(fecha) || !horaSeleccionadaVisita) {
+      if (fb) {
+        fb.className = 'agenda-feedback visible err';
+        fb.textContent = '⚠️ Selecciona un día hábil (Lun–Vie) y un bloque horario libre en la Agenda de Benjamín.';
+      }
+      return;
+    }
+
+    const fechaIsoUtc = chileFechaHoraAIsoUTC(fecha, horaSeleccionadaVisita);
+    try {
+      const res = await fetch(`/api/tickets/${t.id}`, {
+        method: 'PATCH',
+        headers: headersAutenticados(),
+        body: JSON.stringify({
+          estado: 'agendado',
+          fecha_visita: fechaIsoUtc,
+          detalle_modalidad: direccion || [t.sucursal_direccion, t.sucursal_comuna].filter(Boolean).join(', '),
+          validar_horario_benjamin: true,
+          expected_updated_at: t.updated_at,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        if (fb) {
+          fb.className = 'agenda-feedback visible err';
+          fb.textContent = '⚠️ ' + (json.error || 'No se pudo agendar el bloque');
+        }
+        await actualizarDisponibilidadVisitaModal();
+        return;
+      }
+
+      cerrarModalVisitaTicket();
+      semanaInicioIso = mondayOfWeekISO(fecha);
+      await cargarTodo();
+      mostrarToast(`✅ Ticket #${t.id} agendado en Agenda Benjamín (${fecha} ${horaSeleccionadaVisita} hrs). Bloque descontado.`, 'ok');
+    } catch (err) {
+      if (fb) {
+        fb.className = 'agenda-feedback visible err';
+        fb.textContent = '❌ Error de red: ' + err.message;
+      }
+    }
   }
 
   function cerrarModalDetalleReunion() {
@@ -2344,15 +2622,18 @@
         const reunion = mapa.get(key);
         const ocupadoReal = ocupadosRealSet.has(key);
         if (reunion) {
-          const stCls = `st-${reunion.estado || 'ingresada'}`;
+          const esVisita = Boolean(reunion.caso_id);
+          const stCls = `st-${reunion.estado || 'ingresada'}${esVisita ? ' es-visita' : ''}`;
           const icoMod = reunion.modalidad === 'Presencial' ? '📍' : '💻';
-          const icoOrig = reunion.origen === 'whatsapp' ? '📱' : '🖥️';
+          const icoOrig = esVisita ? '🔧' : (reunion.origen === 'whatsapp' ? '📱' : '🖥️');
+          const folioTag = esVisita ? `🔧 #${Number(reunion.caso_id)} ${icoMod}` : `#R-${Number(reunion.id)} ${icoMod}`;
+          const subTag = esVisita ? `🔧 Visita Ticket #${Number(reunion.caso_id)}` : `${icoOrig} ${esc(reunion.modalidad)}`;
           const estTxt = reunion.estado === 'confirmada' ? '✓ Conf.' : reunion.estado === 'completada' ? '✔ Lista' : reunion.estado === 'cancelada' ? '✕ Canc.' : '⏳ Ing.';
           return `<td>
             <button type="button" class="cal-meeting-card ${esc(stCls)}" onclick="abrirModalDetalleReunion(${Number(reunion.id)})" title="${esc((reunion.cliente_nombre || '') + ' · ' + (reunion.detalle_modalidad || ''))}">
-              <span class="mc-top"><span>#R-${Number(reunion.id)} ${icoMod}</span><span>${estTxt}</span></span>
+              <span class="mc-top"><span>${folioTag}</span><span>${estTxt}</span></span>
               <span class="mc-name">${esc(reunion.cliente_nombre || 'Cliente InterChile')}</span>
-              <span class="mc-sub">${icoOrig} ${esc(reunion.modalidad)}</span>
+              <span class="mc-sub">${subTag}</span>
             </button>
           </td>`;
         }
@@ -2445,7 +2726,9 @@
           <div style="font-size:0.71rem;color:var(--text-muted);margin-top:2px">${esc(r.motivo || 'Evaluación comercial')}</div>
         </td>
         <td>
-          <span class="badge ${esWa ? 'badge-origen-wa' : 'badge-origen-dash'}">${esWa ? '📱 WhatsApp' : '🖥️ Web'}</span>
+          ${r.caso_id
+            ? `<span class="badge badge-alta">🔧 Ticket #${Number(r.caso_id)}</span>`
+            : `<span class="badge ${esWa ? 'badge-origen-wa' : 'badge-origen-dash'}">${esWa ? '📱 WhatsApp' : '🖥️ Web'}</span>`}
         </td>
         <td><span class="badge ${estadoClass}">${esc(estadoLabel)}</span></td>
         <td>
@@ -2639,8 +2922,8 @@
       });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || 'Error actualizando reunión');
-      mostrarToast(`✅ Reunión #R-${id} actualizada a "${nuevoEstado}"`, 'ok');
-      await cargarReuniones();
+      mostrarToast(`✅ Agenda #R-${id} actualizada a "${nuevoEstado}"`, 'ok');
+      await Promise.all([cargarReuniones(), cargarTickets()]);
     } catch (err) {
       mostrarToast('❌ ' + err.message, 'err');
     }
@@ -2650,6 +2933,7 @@
     if (e.key === 'Escape') {
       cerrarModalNuevaReunion();
       cerrarModalDetalleReunion();
+      cerrarModalVisitaTicket();
     }
   });
 

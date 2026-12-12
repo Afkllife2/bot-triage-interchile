@@ -598,7 +598,8 @@ describe('[INT-HU-19] (AAI-90) & KRON2-152 — Seguridad Bearer, Paginación Cur
     const dashRes = await request(app).get('/dashboard');
     expect(dashRes.status).toBe(200);
     expect(dashRes.text).toContain('/assets/logo-interchile.png');
-    expect(dashRes.text).toContain('datetime-local');
+    expect(dashRes.text).toContain('id="visita-fecha"');
+    expect(dashRes.text).toContain('id="visita-slots"');
     expect(dashRes.text).toContain('descargarPdfTicket');
     expect(dashRes.text).not.toContain('triage_bearer_token_exclusivo_sprint3');
   });
