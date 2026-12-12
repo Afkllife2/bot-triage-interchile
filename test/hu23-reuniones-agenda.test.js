@@ -232,7 +232,13 @@ describe('[INT-HU-23] (AAI-102) — Pruebas Unitarias de src/agenda.js', () => {
       hora: '10:00',
       hoy: '2026-11-24',
     });
-    expect(ok).toEqual({ ok: true, fecha: '2026-12-01', hora: '10:00' });
+    expect(ok).toEqual({
+      ok: true,
+      fecha: '2026-12-01',
+      hora: '10:00',
+      duracion_bloques: 1,
+      bloques: ['10:00'],
+    });
   });
 
   test('construirMensajeReunionWhatsApp formatea ingreso (201), colisión (409), fuera de regla (400) y día lleno', () => {
@@ -566,12 +572,62 @@ describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones +
     expect(agenda.fechaHoraChileAIsoUTC('2026-06-15', '15:00')).toMatch(/^2026-06-15T\d{2}:00:00\.000Z$/);
   });
 
-  test('CA-2 + CA-4 UI Dashboard: GET /dashboard incluye el widget de calendario, Drag & Drop, grilla horaria y tabla sincronizada sin tokens embebidos', async () => {
+  test('Duración multi-hora (1h-5h): expansión, cruce de colación 13:00, disponibilidad y mensaje WhatsApp', () => {
+    expect(agenda.normalizarDuracionBloques(undefined)).toBe(1);
+    expect(agenda.normalizarDuracionBloques(3)).toBe(3);
+    expect(agenda.normalizarDuracionBloques(0)).toBeNull();
+    expect(agenda.normalizarDuracionBloques(9)).toBeNull();
+
+    const expOk = agenda.expandirBloquesReunion('10:00', 2);
+    expect(expOk.ok).toBe(true);
+    expect(expOk.bloques).toEqual(['10:00', '11:00']);
+    expect(agenda.formatearRangoHorarioReunion('10:00', 2)).toBe('10:00–12:00');
+
+    // No puede cruzar colación (12:00 + 2h cruzaría 13:00–14:00) ni superar cierre (17:00 + 3h)
+    const expColacion = agenda.expandirBloquesReunion('12:00', 2);
+    expect(expColacion.ok).toBe(false);
+    expect(expColacion.status).toBe(400);
+    expect(expColacion.codigo).toBe('DURACION_EXCEDE_JORNADA');
+
+    const expCierre = agenda.expandirBloquesReunion('17:00', 3);
+    expect(expCierre.ok).toBe(false);
+    expect(expCierre.codigo).toBe('DURACION_EXCEDE_JORNADA');
+
+    // Disponibilidad expande cita de 10:00 (2h) bloqueando 10:00 y 11:00
+    const disp = agenda.calcularDisponibilidadDia('2026-12-16', [
+      { hora_reunion: '10:00', duracion_bloques: 2 },
+    ]);
+    expect(disp.ocupados).toEqual(['10:00', '11:00']);
+    expect(disp.disponibles).not.toContain('11:00');
+    expect(agenda.sugerirHorariosCercanos('10:00', disp.ocupados, 3, 2)).not.toContain('09:00');
+    expect(agenda.sugerirHorariosCercanos('10:00', disp.ocupados, 3, 2)).not.toContain('12:00');
+
+    const msgWa = agenda.construirMensajeReunionWhatsApp('Perfecto.', {
+      ok: true,
+      data: {
+        id: 14,
+        fecha_reunion: '2026-12-16',
+        hora_reunion: '10:00',
+        duracion_bloques: 2,
+        modalidad: 'Presencial',
+        detalle_modalidad: 'Av. Providencia 1234',
+        estado: 'ingresada',
+      },
+    });
+    expect(msgWa).toContain('10:00–12:00 hrs (2h)');
+  });
+
+  test('CA-2 + CA-4 UI Dashboard: GET /dashboard incluye el widget de calendario, Drag & Drop, duración multi-hora, grilla horaria y tabla sincronizada sin tokens embebidos', async () => {
     const res = await request(app).get('/dashboard');
     expect(res.status).toBe(200);
     expect(res.text).toContain('id="calendario-reuniones"');
     expect(res.text).toContain('id="reunion-fecha"');
     expect(res.text).toContain('id="reunion-slots"');
+    expect(res.text).toContain('id="reunion-duracion-group"');
+    expect(res.text).toContain('id="visita-duracion-group"');
+    expect(res.text).toContain('seleccionarDuracionReunion');
+    expect(res.text).toContain('seleccionarDuracionVisita');
+    expect(res.text).toContain('expandirBloquesReunionUI');
     expect(res.text).toContain('id="reunion-modalidad"');
     expect(res.text).toContain('id="btn-mod-online"');
     expect(res.text).toContain('id="btn-mod-presencial"');

@@ -916,6 +916,59 @@
       transform: scale(1.02);
       box-shadow: 0 4px 12px rgba(166, 8, 60, 0.22);
     }
+    button.cal-free-btn.drop-invalid {
+      background: #fff7ed !important;
+      border: 2px dashed var(--orange) !important;
+      color: #9a3412 !important;
+    }
+    button.cal-meeting-card.is-multi-hour {
+      min-height: calc(54px * var(--span, 2) - 8px);
+      justify-content: space-between;
+      padding: 0.45rem 0.52rem;
+    }
+    .mc-dur-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      background: rgba(15, 23, 42, 0.08);
+      border-radius: 9999px;
+      padding: 0.08rem 0.42rem;
+      font-size: 0.64rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+    .dur-pills {
+      display: flex;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
+    button.dur-pill-btn {
+      background: var(--sheet);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      border-radius: 9px;
+      padding: 0.32rem 0.66rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      box-shadow: none;
+    }
+    button.dur-pill-btn:hover {
+      border-color: var(--brand);
+      color: var(--brand);
+      background: var(--brand-soft);
+      box-shadow: none;
+    }
+    button.dur-pill-btn.active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #ffffff;
+    }
+    button.slot-btn.in-range {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand);
+      border-style: dashed;
+    }
     .reschedule-inline-box {
       margin-top: 0.72rem;
       padding: 0.65rem 0.75rem;
@@ -1550,7 +1603,20 @@
 
       <div class="agenda-field">
         <div class="field-label-row">
-          <label>Horario (09–12 · 14–18 hrs)</label>
+          <label>Duración estimada con Benjamín</label>
+          <span class="phone-hint" style="margin:0">Bloquea horas seguidas sin cruzar colación (13–14)</span>
+        </div>
+        <div id="reunion-duracion-group" class="dur-pills" role="group" aria-label="Duración en horas">
+          <button type="button" class="dur-pill-btn active" data-dur="1" onclick="seleccionarDuracionReunion(1)">⏱️ 1 hora</button>
+          <button type="button" class="dur-pill-btn" data-dur="2" onclick="seleccionarDuracionReunion(2)">⏱️ 2 horas</button>
+          <button type="button" class="dur-pill-btn" data-dur="3" onclick="seleccionarDuracionReunion(3)">⏱️ 3 horas</button>
+          <button type="button" class="dur-pill-btn" data-dur="4" onclick="seleccionarDuracionReunion(4)">⏱️ 4 horas</button>
+        </div>
+      </div>
+
+      <div class="agenda-field">
+        <div class="field-label-row">
+          <label>Horario inicio (09–12 · 14–18 hrs)</label>
           <span id="agenda-disp-badge" class="badge badge-normal">9 / 9 libres</span>
         </div>
         <div id="reunion-slots" class="slots-grid" role="group" aria-label="Horarios disponibles"></div>
@@ -1608,6 +1674,19 @@
         <div class="agenda-field">
           <label for="visita-direccion">Dirección / Comuna terreno</label>
           <input type="text" id="visita-direccion" class="agenda-input" placeholder="Ej: Av. Providencia 1234" />
+        </div>
+      </div>
+
+      <div class="agenda-field">
+        <div class="field-label-row">
+          <label>Duración estimada de la visita</label>
+          <span class="phone-hint" style="margin:0">Descuenta horas consecutivas en Agenda Benjamín</span>
+        </div>
+        <div id="visita-duracion-group" class="dur-pills" role="group" aria-label="Duración visita">
+          <button type="button" class="dur-pill-btn active" data-dur="1" onclick="seleccionarDuracionVisita(1)">⏱️ 1 hora</button>
+          <button type="button" class="dur-pill-btn" data-dur="2" onclick="seleccionarDuracionVisita(2)">⏱️ 2 horas</button>
+          <button type="button" class="dur-pill-btn" data-dur="3" onclick="seleccionarDuracionVisita(3)">⏱️ 3 horas</button>
+          <button type="button" class="dur-pill-btn" data-dur="4" onclick="seleccionarDuracionVisita(4)">⏱️ 4 horas</button>
         </div>
       </div>
 
@@ -2211,7 +2290,15 @@
             ${cotizacionBadge}
           </div>
           ${sintoma ? `<div class="ticket-subline">${sintoma}</div>` : ''}
-          ${fechaVisitaLegible ? `<button type="button" class="visit-jump-pill" onclick="event.stopPropagation(); irAgendaDesdeTicket(${idNum}, '${esc(t.fecha_visita || '')}')" title="Ver visita en Agenda Semanal de Benjamín">📅 Agenda Benjamín: ${esc(fechaVisitaLegible)} →</button>` : ''}
+          ${(() => {
+            if (!fechaVisitaLegible) return '';
+            const rVin = todasLasReuniones.find(rv => Number(rv.caso_id) === idNum && rv.estado !== 'cancelada');
+            const durVis = Number(rVin?.duracion_bloques) || 1;
+            const rangoTxt = (rVin && durVis > 1)
+              ? `${formatDiaCorto(rVin.fecha_reunion)} · ${formatRangoHoraCorto(rVin.hora_reunion, durVis)} (${durVis}h)`
+              : fechaVisitaLegible;
+            return `<button type="button" class="visit-jump-pill" onclick="event.stopPropagation(); irAgendaDesdeTicket(${idNum}, '${esc(t.fecha_visita || '')}')" title="Ver visita en Agenda Semanal de Benjamín">📅 Agenda Benjamín: ${esc(rangoTxt)} →</button>`;
+          })()}
         </td>
         <td style="text-align:right">
           <div class="ticket-actions-wrap" onclick="event.stopPropagation()">
@@ -2258,7 +2345,15 @@
       <div><strong>Detalle / Síntoma:</strong> ${esc(t.sintoma_observacion || 'Sin detalle adicional')}</div>
       <div><strong>Estimación referencial:</strong> ${typeof t.cotizacion_total === 'number' ? `<strong>${formatearCLP(t.cotizacion_total)}</strong> (Neto + IVA 19%)` : 'Por evaluar / cotizar según visita'}</div>
       <div><strong>Ingresado:</strong> ${esc(fechaTxt)}</div>
-      ${fechaVisitaLegible ? `<div><strong>Visita vinculada:</strong> <button type="button" class="visit-jump-pill" onclick="cerrarModalDetalleTicket(); irAgendaDesdeTicket(${Number(t.id)}, '${esc(t.fecha_visita || '')}')">📅 ${esc(fechaVisitaLegible)} · Ver en Agenda Benjamín →</button></div>` : ''}
+      ${(() => {
+        if (!fechaVisitaLegible) return '';
+        const rVin = todasLasReuniones.find(rv => Number(rv.caso_id) === Number(t.id) && rv.estado !== 'cancelada');
+        const durVis = Number(rVin?.duracion_bloques) || 1;
+        const rangoTxt = (rVin && durVis > 1)
+          ? `${rVin.fecha_reunion} · ${formatRangoHoraCorto(rVin.hora_reunion, durVis)} (${durVis}h)`
+          : fechaVisitaLegible;
+        return `<div><strong>Visita vinculada:</strong> <button type="button" class="visit-jump-pill" onclick="cerrarModalDetalleTicket(); irAgendaDesdeTicket(${Number(t.id)}, '${esc(t.fecha_visita || '')}')">📅 ${esc(rangoTxt)} · Ver en Agenda Benjamín →</button></div>`;
+      })()}
     `;
 
     const btns = [];
@@ -2319,10 +2414,58 @@
   const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
   let horaSeleccionadaReunion = '';
+  let duracionSeleccionadaReunion = 1;
   let todasLasReuniones = [];
   let filtroModalidadReunion = 'todas';
   let semanaInicioIso = '';
   let sesionAgendaAutenticada = false;
+
+  function expandirBloquesReunionUI(horaInicio, duracion = 1) {
+    const dur = Math.max(1, Math.min(5, Number(duracion) || 1));
+    const turno = BLOQUES_MANANA.includes(horaInicio)
+      ? BLOQUES_MANANA
+      : (BLOQUES_TARDE.includes(horaInicio) ? BLOQUES_TARDE : null);
+    if (!turno) return { ok: false, motivo: 'fuera_horario', bloques: [] };
+    const idx = turno.indexOf(horaInicio);
+    if (idx < 0 || idx + dur > turno.length) {
+      return {
+        ok: false,
+        motivo: turno === BLOQUES_MANANA ? 'cruza_colacion' : 'excede_cierre',
+        bloques: [],
+      };
+    }
+    return { ok: true, bloques: turno.slice(idx, idx + dur) };
+  }
+
+  function formatRangoHoraCorto(horaInicio, duracion = 1) {
+    if (!/^\d{2}:\d{2}$/.test(String(horaInicio || ''))) return String(horaInicio || '');
+    const dur = Math.max(1, Math.min(5, Number(duracion) || 1));
+    const iniH = Number(String(horaInicio).slice(0, 2));
+    return `${horaInicio}–${String(iniH + dur).padStart(2, '0')}:00`;
+  }
+
+  function ocupadosExpandidosPorDia(fechaIso, excluirReunionId = null, excluirCasoId = null) {
+    const set = new Set();
+    todasLasReuniones.forEach(r => {
+      if (r.fecha_reunion !== fechaIso || r.estado === 'cancelada') return;
+      if (excluirReunionId !== null && Number(r.id) === Number(excluirReunionId)) return;
+      if (excluirCasoId !== null && Number(r.caso_id) === Number(excluirCasoId)) return;
+      const exp = expandirBloquesReunionUI(r.hora_reunion, r.duracion_bloques || 1);
+      if (exp.ok) {
+        exp.bloques.forEach(b => set.add(b));
+      } else if (r.hora_reunion) {
+        set.add(r.hora_reunion);
+      }
+    });
+    return set;
+  }
+
+  function bloqueCabeParaDuracion(horaInicio, duracion, ocupadosSet) {
+    const exp = expandirBloquesReunionUI(horaInicio, duracion);
+    if (!exp.ok) return { ok: false, motivo: exp.motivo };
+    if (exp.bloques.some(b => ocupadosSet.has(b))) return { ok: false, motivo: 'ocupado' };
+    return { ok: true, bloques: exp.bloques };
+  }
 
   function seleccionarModalidad(mod) {
     const modInput = document.getElementById('reunion-modalidad');
@@ -2416,14 +2559,34 @@
     box.innerHTML = html;
   }
 
+  function seleccionarDuracionReunion(dur) {
+    duracionSeleccionadaReunion = Math.max(1, Math.min(4, Number(dur) || 1));
+    document.querySelectorAll('#reunion-duracion-group .dur-pill-btn').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.dur) === duracionSeleccionadaReunion);
+    });
+    const fecha = (document.getElementById('reunion-fecha')?.value || '').trim();
+    if (fecha) actualizarSlotsModalDesdeMemoria(fecha);
+  }
+
   function seleccionarBloqueHorario(hora) {
     horaSeleccionadaReunion = hora || '';
     const pill = document.getElementById('agenda-hora-seleccionada');
     if (pill) {
-      pill.textContent = horaSeleccionadaReunion ? `🕒 ${horaSeleccionadaReunion} hrs` : 'Elige hora';
+      if (horaSeleccionadaReunion) {
+        pill.textContent = duracionSeleccionadaReunion > 1
+          ? `🕒 ${formatRangoHoraCorto(horaSeleccionadaReunion, duracionSeleccionadaReunion)} (${duracionSeleccionadaReunion}h)`
+          : `🕒 ${horaSeleccionadaReunion} hrs`;
+      } else {
+        pill.textContent = 'Elige hora';
+      }
     }
+    const exp = horaSeleccionadaReunion
+      ? expandirBloquesReunionUI(horaSeleccionadaReunion, duracionSeleccionadaReunion)
+      : { ok: false, bloques: [] };
+    const rangoSet = new Set(exp.ok ? exp.bloques.slice(1) : []);
     document.querySelectorAll('#reunion-slots .slot-btn').forEach(btn => {
       btn.classList.toggle('selected', btn.dataset.hora === horaSeleccionadaReunion);
+      btn.classList.toggle('in-range', rangoSet.has(btn.dataset.hora));
     });
   }
 
@@ -2490,6 +2653,7 @@
     } else {
       seleccionarBloqueHorario('');
     }
+    seleccionarDuracionReunion(1);
     actualizarSlotsModalDesdeMemoria(targetFecha);
     actualizarPreviewTelefono();
     modal?.classList.add('open');
@@ -2510,9 +2674,7 @@
   }
 
   function actualizarSlotsModalDesdeMemoria(fechaIso) {
-    const ocupados = todasLasReuniones
-      .filter(r => r.fecha_reunion === fechaIso && r.estado !== 'cancelada')
-      .map(r => r.hora_reunion);
+    const ocupados = [...ocupadosExpandidosPorDia(fechaIso)];
     const disponibles = BLOQUES_POR_DEFECTO.filter(h => !ocupados.includes(h));
     renderizarBloquesHorario({
       fecha: fechaIso,
@@ -2533,6 +2695,10 @@
 
     const esPresencial = r.modalidad === 'Presencial';
     const esWa = r.origen === 'whatsapp';
+    const dur = Math.max(1, Number(r.duracion_bloques) || 1);
+    const horarioTxt = dur > 1
+      ? `${formatRangoHoraCorto(r.hora_reunion, dur)} hrs · ⏱️ ${dur}h`
+      : `${r.hora_reunion} hrs`;
     const estadoLabel =
       r.estado === 'ingresada' ? '⏳ ingresada' :
       r.estado === 'confirmada' ? '✓ confirmada' :
@@ -2546,21 +2712,27 @@
       : (esWa ? '📱 WhatsApp' : '🖥️ Web');
 
     titleEl.textContent = esVisita
-      ? `Visita Técnica #R-${r.id} (Ticket #${r.caso_id}) · ${r.fecha_reunion} (${r.hora_reunion} hrs)`
-      : `Reunión #R-${r.id} · ${r.fecha_reunion} (${r.hora_reunion} hrs)`;
+      ? `Visita Técnica #R-${r.id} (Ticket #${r.caso_id}) · ${r.fecha_reunion} (${horarioTxt})`
+      : `Reunión #R-${r.id} · ${r.fecha_reunion} (${horarioTxt})`;
     bodyEl.innerHTML = `
       <div><strong>Cliente:</strong> ${esc(r.cliente_nombre || 'Cliente InterChile')} ${r.telefono ? `· <span style="font-family:monospace">${esc(formatearTelefonoVisual(r.telefono))}</span>` : ''}</div>
-      <div><strong>Estado:</strong> <span class="badge ${r.estado === 'confirmada' ? 'badge-normal' : r.estado === 'cancelada' ? 'badge-cancelada' : r.estado === 'reagendada' ? 'badge-humano' : r.estado === 'completada' ? 'badge-derivado' : 'badge-ingresada'}">${esc(estadoLabel)}</span> · <strong>Origen:</strong> ${origenLabel}</div>
+      <div><strong>Estado:</strong> <span class="badge ${r.estado === 'confirmada' ? 'badge-normal' : r.estado === 'cancelada' ? 'badge-cancelada' : r.estado === 'reagendada' ? 'badge-humano' : r.estado === 'completada' ? 'badge-derivado' : 'badge-ingresada'}">${esc(estadoLabel)}</span> · <strong>Duración:</strong> ⏱️ ${dur} hora(s) · <strong>Origen:</strong> ${origenLabel}</div>
       <div><strong>Modalidad:</strong> ${esPresencial ? '📍 Presencial' : '💻 Online'}</div>
       ${formatearDetalleModalidadHTML(r)}
       <div><strong>Motivo:</strong> ${esc(r.motivo || 'Evaluación comercial con Benjamín Yáñez')}</div>
       ${puedeMover ? `
       <div id="det-reprogramar-box" class="reschedule-inline-box">
-        <strong style="font-size:0.74rem;color:var(--brand)">📅 Mover cita a otro día u horario (sincroniza Agenda + Ticket):</strong>
+        <strong style="font-size:0.74rem;color:var(--brand)">📅 Mover horario o cambiar duración (sincroniza Agenda + Ticket):</strong>
         <div class="reschedule-inline-row">
           <input type="date" id="det-move-fecha" min="${esc(fechaHoyChileUI())}" value="${esc(r.fecha_reunion)}" onchange="actualizarSelectHorasDetalle(${Number(r.id)})" style="font-size:0.78rem;padding:0.32rem 0.48rem" />
+          <select id="det-move-duracion" onchange="actualizarSelectHorasDetalle(${Number(r.id)})" style="font-size:0.78rem;padding:0.32rem 0.48rem">
+            <option value="1"${dur === 1 ? ' selected' : ''}>⏱️ 1h</option>
+            <option value="2"${dur === 2 ? ' selected' : ''}>⏱️ 2h</option>
+            <option value="3"${dur === 3 ? ' selected' : ''}>⏱️ 3h</option>
+            <option value="4"${dur === 4 ? ' selected' : ''}>⏱️ 4h</option>
+          </select>
           <select id="det-move-hora" style="font-size:0.78rem;padding:0.32rem 0.48rem"></select>
-          <button type="button" onclick="confirmarMoverDesdeDetalle(${Number(r.id)})" style="padding:0.36rem 0.68rem;font-size:0.75rem">Guardar horario</button>
+          <button type="button" onclick="confirmarMoverDesdeDetalle(${Number(r.id)})" style="padding:0.36rem 0.68rem;font-size:0.75rem">Guardar cambios</button>
         </div>
         <div id="det-move-hint" style="font-size:0.69rem;color:var(--text-muted);margin-top:0.3rem"></div>
       </div>` : ''}
@@ -2574,7 +2746,7 @@
       btns.push(`<button type="button" class="btn-secondary" onclick="verTicketDesdeAgenda(${Number(r.caso_id)})">📋 Ver Ticket #${Number(r.caso_id)}</button>`);
     }
     if (puedeMover) {
-      btns.push(`<button type="button" class="btn-secondary" onclick="togglePanelReprogramarDetalle()">📅 Mover día/hora</button>`);
+      btns.push(`<button type="button" class="btn-secondary" onclick="togglePanelReprogramarDetalle()">📅 Mover / Duración</button>`);
     }
     if (r.estado === 'ingresada' || r.estado === 'reagendada') {
       btns.push(`<button type="button" onclick="cerrarModalDetalleReunion();cambiarEstadoReunion(${Number(r.id)}, 'confirmada')">✓ Confirmar cita</button>`);
@@ -2602,6 +2774,15 @@
 
   let visitaTicketIdActual = null;
   let horaSeleccionadaVisita = '';
+  let duracionSeleccionadaVisita = 1;
+
+  function seleccionarDuracionVisita(dur) {
+    duracionSeleccionadaVisita = Math.max(1, Math.min(4, Number(dur) || 1));
+    document.querySelectorAll('#visita-duracion-group .dur-pill-btn').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.dur) === duracionSeleccionadaVisita);
+    });
+    actualizarDisponibilidadVisitaModal();
+  }
 
   function chileFechaHoraAIsoUTC(fechaIso, horaHHmm) {
     const [y, m, d] = fechaIso.split('-').map(Number);
@@ -2652,6 +2833,11 @@
 
     const hoyUI = fechaHoyChileUI();
     let defaultFecha = proximoDiaHabilUI(hoyUI);
+    const rVin = todasLasReuniones.find(rv => Number(rv.caso_id) === Number(t.id) && rv.estado !== 'cancelada');
+    duracionSeleccionadaVisita = Number(rVin?.duracion_bloques) || 1;
+    document.querySelectorAll('#visita-duracion-group .dur-pill-btn').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.dur) === duracionSeleccionadaVisita);
+    });
     if (t.fecha_visita) {
       const dv = new Date(t.fecha_visita);
       if (!Number.isNaN(dv.getTime())) {
@@ -2688,9 +2874,22 @@
   function seleccionarBloqueVisita(hora) {
     horaSeleccionadaVisita = hora || '';
     const pill = document.getElementById('visita-hora-seleccionada');
-    if (pill) pill.textContent = horaSeleccionadaVisita ? `🕒 ${horaSeleccionadaVisita} hrs` : 'Elige bloque';
+    if (pill) {
+      if (horaSeleccionadaVisita) {
+        pill.textContent = duracionSeleccionadaVisita > 1
+          ? `🕒 ${formatRangoHoraCorto(horaSeleccionadaVisita, duracionSeleccionadaVisita)} (${duracionSeleccionadaVisita}h)`
+          : `🕒 ${horaSeleccionadaVisita} hrs`;
+      } else {
+        pill.textContent = 'Elige bloque';
+      }
+    }
+    const exp = horaSeleccionadaVisita
+      ? expandirBloquesReunionUI(horaSeleccionadaVisita, duracionSeleccionadaVisita)
+      : { ok: false, bloques: [] };
+    const rangoSet = new Set(exp.ok ? exp.bloques.slice(1) : []);
     document.querySelectorAll('#visita-slots .slot-btn').forEach(btn => {
       btn.classList.toggle('selected', btn.dataset.hora === horaSeleccionadaVisita);
+      btn.classList.toggle('in-range', rangoSet.has(btn.dataset.hora));
     });
   }
 
@@ -2712,44 +2911,52 @@
     }
     if (fb && fb.classList.contains('err')) fb.className = 'agenda-feedback';
 
-    // Consultar disponibilidad real en tiempo real para el día elegido
-    let ocupadosLista = todasLasReuniones
-      .filter(r => r.fecha_reunion === fecha && r.estado !== 'cancelada' && Number(r.caso_id) !== Number(visitaTicketIdActual))
-      .map(r => r.hora_reunion);
+    // Consultar disponibilidad real en tiempo real (expandida por duración de citas existentes)
     try {
       const qs = new URLSearchParams({ fecha, todos: 'true' });
       const res = await fetch('/api/reuniones?' + qs.toString(), { headers: headersAutenticados() });
       const json = await res.json();
       if (res.ok && json.ok) {
         todasLasReuniones = json.data || todasLasReuniones;
-        ocupadosLista = todasLasReuniones
-          .filter(r => r.fecha_reunion === fecha && r.estado !== 'cancelada' && Number(r.caso_id) !== Number(visitaTicketIdActual))
-          .map(r => r.hora_reunion);
       }
     } catch (_) {}
 
-    const ocupadosSet = new Set(ocupadosLista);
-    const libresCount = BLOQUES_POR_DEFECTO.filter(h => !ocupadosSet.has(h)).length;
+    const ocupadosSet = ocupadosExpandidosPorDia(fecha, null, visitaTicketIdActual);
+    const libresBaseCount = BLOQUES_POR_DEFECTO.filter(h => !ocupadosSet.has(h)).length;
+    const validosParaDur = BLOQUES_POR_DEFECTO.filter(h => bloqueCabeParaDuracion(h, duracionSeleccionadaVisita, ocupadosSet).ok).length;
     if (dispBadge) {
-      dispBadge.textContent = `${libresCount} / 9 libres`;
-      dispBadge.className = 'badge ' + (libresCount > 0 ? 'badge-normal' : 'badge-alta');
+      dispBadge.textContent = duracionSeleccionadaVisita > 1
+        ? `${validosParaDur} inicio(s) para ${duracionSeleccionadaVisita}h`
+        : `${libresBaseCount} / 9 libres`;
+      dispBadge.className = 'badge ' + (validosParaDur > 0 ? 'badge-normal' : 'badge-alta');
     }
-    if (horaSeleccionadaVisita && ocupadosSet.has(horaSeleccionadaVisita)) {
+    if (horaSeleccionadaVisita && !bloqueCabeParaDuracion(horaSeleccionadaVisita, duracionSeleccionadaVisita, ocupadosSet).ok) {
       seleccionarBloqueVisita('');
     } else {
       seleccionarBloqueVisita(horaSeleccionadaVisita);
     }
 
     cont.innerHTML = '';
+    const expSel = horaSeleccionadaVisita ? expandirBloquesReunionUI(horaSeleccionadaVisita, duracionSeleccionadaVisita) : null;
+    const rangoSel = new Set(expSel && expSel.ok ? expSel.bloques.slice(1) : []);
     BLOQUES_POR_DEFECTO.forEach(hora => {
-      const ocupado = ocupadosSet.has(hora);
+      const directamenteOcupado = ocupadosSet.has(hora);
+      const chk = bloqueCabeParaDuracion(hora, duracionSeleccionadaVisita, ocupadosSet);
+      const disabled = !chk.ok;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.hora = hora;
-      btn.className = 'slot-btn' + (ocupado ? ' ocupado' : '') + (!ocupado && hora === horaSeleccionadaVisita ? ' selected' : '');
-      btn.textContent = ocupado ? `${hora} Ocup.` : hora;
-      btn.disabled = ocupado;
-      if (!ocupado) btn.onclick = () => seleccionarBloqueVisita(hora);
+      btn.className = 'slot-btn' + (disabled ? ' ocupado' : '') + (!disabled && hora === horaSeleccionadaVisita ? ' selected' : '') + (rangoSel.has(hora) ? ' in-range' : '');
+      if (directamenteOcupado) {
+        btn.textContent = `${hora} Ocup.`;
+      } else if (disabled) {
+        btn.textContent = `${hora} No cabe`;
+        btn.title = chk.motivo === 'cruza_colacion' ? 'Cruza colación 13:00–14:00' : chk.motivo === 'excede_cierre' ? 'Excede cierre 19:00' : 'Choca con otra reserva';
+      } else {
+        btn.textContent = hora;
+      }
+      btn.disabled = disabled;
+      if (!disabled) btn.onclick = () => seleccionarBloqueVisita(hora);
       cont.appendChild(btn);
     });
   }
@@ -2764,7 +2971,7 @@
     if (!fecha || esFinDeSemanaUI(fecha) || !horaSeleccionadaVisita) {
       if (fb) {
         fb.className = 'agenda-feedback visible err';
-        fb.textContent = '⚠️ Selecciona un día hábil (Lun–Vie) y un bloque horario libre en la Agenda de Benjamín.';
+        fb.textContent = '⚠️ Selecciona un día hábil (Lun–Vie) y un bloque horario libre donde quepa la duración elegida.';
       }
       return;
     }
@@ -2777,6 +2984,7 @@
         body: JSON.stringify({
           estado: 'agendado',
           fecha_visita: fechaIsoUtc,
+          duracion_bloques: duracionSeleccionadaVisita,
           detalle_modalidad: direccion || [t.sucursal_direccion, t.sucursal_comuna].filter(Boolean).join(', '),
           validar_horario_benjamin: true,
           expected_updated_at: t.updated_at,
@@ -2795,7 +3003,10 @@
       cerrarModalVisitaTicket();
       semanaInicioIso = mondayOfWeekISO(fecha);
       await cargarTodo();
-      mostrarToast(`✅ Ticket #${t.id} agendado en Agenda Benjamín (${fecha} ${horaSeleccionadaVisita} hrs). Bloque descontado.`, 'ok');
+      const rangoToast = duracionSeleccionadaVisita > 1
+        ? `${formatRangoHoraCorto(horaSeleccionadaVisita, duracionSeleccionadaVisita)} (${duracionSeleccionadaVisita}h)`
+        : `${horaSeleccionadaVisita} hrs`;
+      mostrarToast(`✅ Ticket #${t.id} agendado en Agenda Benjamín (${fecha} · ${rangoToast}).`, 'ok');
     } catch (err) {
       if (fb) {
         fb.className = 'agenda-feedback visible err';
@@ -2815,30 +3026,45 @@
       ? disponibilidad.bloques_totales
       : BLOQUES_POR_DEFECTO;
     const ocupadosSet = new Set((disponibilidad && Array.isArray(disponibilidad.ocupados)) ? disponibilidad.ocupados : []);
-    const libresCount = (disponibilidad && Array.isArray(disponibilidad.disponibles))
-      ? disponibilidad.disponibles.length
-      : totales.filter(h => !ocupadosSet.has(h)).length;
+    const libresBaseCount = totales.filter(h => !ocupadosSet.has(h)).length;
+    const validosDur = totales.filter(h => bloqueCabeParaDuracion(h, duracionSeleccionadaReunion, ocupadosSet).ok).length;
 
     const dispBadge = document.getElementById('agenda-disp-badge');
     if (dispBadge) {
-      dispBadge.textContent = `${libresCount} / ${totales.length} libres`;
-      dispBadge.className = 'badge ' + (libresCount > 0 ? 'badge-normal' : 'badge-alta');
+      dispBadge.textContent = duracionSeleccionadaReunion > 1
+        ? `${validosDur} inicio(s) para ${duracionSeleccionadaReunion}h`
+        : `${libresBaseCount} / ${totales.length} libres`;
+      dispBadge.className = 'badge ' + (validosDur > 0 ? 'badge-normal' : 'badge-alta');
     }
 
-    if (horaSeleccionadaReunion && ocupadosSet.has(horaSeleccionadaReunion)) {
+    if (horaSeleccionadaReunion && !bloqueCabeParaDuracion(horaSeleccionadaReunion, duracionSeleccionadaReunion, ocupadosSet).ok) {
       seleccionarBloqueHorario('');
+    } else {
+      seleccionarBloqueHorario(horaSeleccionadaReunion);
     }
+
+    const expSel = horaSeleccionadaReunion ? expandirBloquesReunionUI(horaSeleccionadaReunion, duracionSeleccionadaReunion) : null;
+    const rangoSel = new Set(expSel && expSel.ok ? expSel.bloques.slice(1) : []);
 
     cont.innerHTML = '';
     totales.forEach(hora => {
-      const ocupado = ocupadosSet.has(hora);
+      const ocupadoDirecto = ocupadosSet.has(hora);
+      const chk = bloqueCabeParaDuracion(hora, duracionSeleccionadaReunion, ocupadosSet);
+      const disabled = !chk.ok;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.hora = hora;
-      btn.className = 'slot-btn' + (ocupado ? ' ocupado' : '') + (!ocupado && hora === horaSeleccionadaReunion ? ' selected' : '');
-      btn.textContent = ocupado ? `${hora} Ocup.` : hora;
-      btn.disabled = ocupado;
-      if (!ocupado) {
+      btn.className = 'slot-btn' + (disabled ? ' ocupado' : '') + (!disabled && hora === horaSeleccionadaReunion ? ' selected' : '') + (rangoSel.has(hora) ? ' in-range' : '');
+      if (ocupadoDirecto) {
+        btn.textContent = `${hora} Ocup.`;
+      } else if (disabled) {
+        btn.textContent = `${hora} No cabe`;
+        btn.title = chk.motivo === 'cruza_colacion' ? 'Cruza colación 13:00–14:00' : chk.motivo === 'excede_cierre' ? 'Excede cierre 19:00' : 'Choca con otra reserva';
+      } else {
+        btn.textContent = hora;
+      }
+      btn.disabled = disabled;
+      if (!disabled) {
         btn.onclick = () => seleccionarBloqueHorario(hora);
       }
       cont.appendChild(btn);
@@ -2883,12 +3109,18 @@
       if (!mapa.has(k)) mapa.set(k, r);
     });
 
-    // Mapa sin filtro de modalidad para saber disponibilidad real anti-topón
-    const ocupadosRealSet = new Set(
-      todasLasReuniones
-        .filter(r => r.estado !== 'cancelada')
-        .map(r => `${r.fecha_reunion}|${r.hora_reunion}`)
-    );
+    // Mapa sin filtro de modalidad (expandido por duración) para disponibilidad real anti-topón
+    const ocupadosRealSet = new Set();
+    todasLasReuniones
+      .filter(r => r.estado !== 'cancelada')
+      .forEach(r => {
+        const exp = expandirBloquesReunionUI(r.hora_reunion, r.duracion_bloques || 1);
+        if (exp.ok) {
+          exp.bloques.forEach(b => ocupadosRealSet.add(`${r.fecha_reunion}|${b}`));
+        } else if (r.hora_reunion) {
+          ocupadosRealSet.add(`${r.fecha_reunion}|${r.hora_reunion}`);
+        }
+      });
 
     let reservablesSemana = 0;
     let totalFuturosSemana = 0;
@@ -2947,29 +3179,44 @@
       }
     }
 
-    const renderFilaBloques = (bloques) => bloques.map(hora => {
+    const coveredBySpan = new Set();
+    const renderFilaBloques = (bloques) => bloques.map((hora, idxHora) => {
       const celdas = dias.map(fecha => {
         const key = `${fecha}|${hora}`;
+        if (coveredBySpan.has(key)) {
+          return '';
+        }
         const reunion = mapa.get(key);
         const ocupadoReal = ocupadosRealSet.has(key);
         if (reunion) {
           const esVisita = Boolean(reunion.caso_id);
           const idNum = Number(reunion.id);
+          const dur = Math.max(1, Number(reunion.duracion_bloques) || 1);
+          const maxShiftRem = bloques.length - idxHora;
+          const span = reunion.estado === 'cancelada' ? 1 : Math.min(dur, maxShiftRem);
+          if (span > 1) {
+            for (let s = 1; s < span; s++) {
+              coveredBySpan.add(`${fecha}|${bloques[idxHora + s]}`);
+            }
+          }
           const movible = reunion.estado !== 'cancelada' && reunion.estado !== 'completada';
-          const stCls = `st-${reunion.estado || 'ingresada'}${esVisita ? ' es-visita' : ''}`;
+          const stCls = `st-${reunion.estado || 'ingresada'}${esVisita ? ' es-visita' : ''}${span > 1 ? ' is-multi-hour' : ''}`;
           const icoMod = reunion.modalidad === 'Presencial' ? '📍' : '💻';
           const icoOrig = esVisita ? '🔧' : (reunion.origen === 'whatsapp' ? '📱' : '🖥️');
           const folioTag = esVisita ? `🔧 #${Number(reunion.caso_id)} ${icoMod}` : `#R-${idNum} ${icoMod}`;
           const subTag = esVisita ? `🔧 Visita Ticket #${Number(reunion.caso_id)}` : `${icoOrig} ${esc(reunion.modalidad)}`;
+          const durChip = dur > 1 ? `<span class="mc-dur-pill">⏱️ ${esc(formatRangoHoraCorto(reunion.hora_reunion, dur))} (${dur}h)</span>` : '';
           const estTxt = reunion.estado === 'confirmada' ? '✓ Conf.' : reunion.estado === 'reagendada' ? '🔄 Reag.' : reunion.estado === 'completada' ? '✔ Lista' : reunion.estado === 'cancelada' ? '✕ Canc.' : '⏳ Ing.';
           const dragAttrs = movible
             ? `draggable="true" data-reunion-id="${idNum}" data-caso-id="${esVisita ? Number(reunion.caso_id) : ''}" ondragstart="iniciarDragCita(event, ${idNum})" ondragend="finalizarDragCita(event)"`
             : `draggable="false" data-reunion-id="${idNum}" data-caso-id="${esVisita ? Number(reunion.caso_id) : ''}"`;
-          const tooltipTxt = `${reunion.cliente_nombre || ''} · ${reunion.detalle_modalidad || ''}${movible ? ' (Arrastra a otro bloque libre para mover o haz clic para gestionar)' : ''}`;
-          return `<td>
-            <button type="button" class="cal-meeting-card ${esc(stCls)}" ${dragAttrs} onclick="abrirModalDetalleReunionDesdeClick(${idNum})" title="${esc(tooltipTxt)}">
+          const tooltipTxt = `${reunion.cliente_nombre || ''} (${dur}h · ${formatRangoHoraCorto(reunion.hora_reunion, dur)}) · ${reunion.detalle_modalidad || ''}${movible ? ' (Arrastra a otro bloque libre para mover o haz clic para gestionar)' : ''}`;
+          const tdAttrs = span > 1 ? ` rowspan="${span}" class="cal-span-td"` : '';
+          return `<td${tdAttrs}>
+            <button type="button" class="cal-meeting-card ${esc(stCls)}" style="--span:${span}" ${dragAttrs} onclick="abrirModalDetalleReunionDesdeClick(${idNum})" title="${esc(tooltipTxt)}">
               <span class="mc-top"><span>${folioTag}</span><span>${estTxt}</span></span>
               <span class="mc-name">${esc(reunion.cliente_nombre || 'Cliente InterChile')}</span>
+              ${durChip}
               <span class="mc-sub">${subTag}</span>
             </button>
           </td>`;
@@ -2980,7 +3227,7 @@
         if (fecha < hoyUI) {
           return `<td><div class="cal-past-cell">Pasado</div></td>`;
         }
-        return `<td><button type="button" class="cal-free-btn" data-drop-fecha="${esc(fecha)}" data-drop-hora="${esc(hora)}" onclick="abrirModalNuevaReunion('${esc(fecha)}','${esc(hora)}')" ondragover="permitirDropBloque(event)" ondragenter="entrarDropBloque(event)" ondragleave="salirDropBloque(event)" ondrop="soltarCitaEnBloque(event, '${esc(fecha)}','${esc(hora)}')">+ ${esc(hora)}</button></td>`;
+        return `<td><button type="button" class="cal-free-btn" data-drop-fecha="${esc(fecha)}" data-drop-hora="${esc(hora)}" onclick="abrirModalNuevaReunion('${esc(fecha)}','${esc(hora)}')" ondragover="permitirDropBloque(event, '${esc(fecha)}','${esc(hora)}')" ondragenter="entrarDropBloque(event, '${esc(fecha)}','${esc(hora)}')" ondragleave="salirDropBloque(event)" ondrop="soltarCitaEnBloque(event, '${esc(fecha)}','${esc(hora)}')">+ ${esc(hora)}</button></td>`;
       }).join('');
       return `<tr><td class="hour-col">${esc(hora)}</td>${celdas}</tr>`;
     }).join('');
@@ -3047,12 +3294,13 @@
         r.estado === 'confirmada' ? '✓ confirmada' :
         r.estado === 'reagendada' ? '🔄 reagendada' :
         r.estado === 'completada' ? '✔ completada' : r.estado;
+      const durReu = Math.max(1, Number(r.duracion_bloques) || 1);
       const fila = document.createElement('tr');
       fila.innerHTML = `
         <td><strong>#R-${esc(idNum)}</strong></td>
         <td>
           <strong>${esc(r.fecha_reunion)}</strong><br/>
-          <span style="font-size:0.73rem;font-weight:700;color:var(--brand)">🕒 ${esc(r.hora_reunion)} hrs</span>
+          <span style="font-size:0.73rem;font-weight:700;color:var(--brand)">🕒 ${esc(durReu > 1 ? `${formatRangoHoraCorto(r.hora_reunion, durReu)} (${durReu}h)` : `${r.hora_reunion} hrs`)}</span>
         </td>
         <td>
           <strong>${esc(r.cliente_nombre || 'Cliente InterChile')}</strong><br/>
@@ -3212,6 +3460,7 @@
           telefono: telefono || null,
           fecha_reunion: fecha,
           hora_reunion: horaSeleccionadaReunion,
+          duracion_bloques: duracionSeleccionadaReunion,
           modalidad,
           detalle_modalidad,
           requerir_detalle_presencial: true,
@@ -3241,6 +3490,7 @@
       document.getElementById('reunion-motivo').value = '';
       document.getElementById('reunion-detalle-modalidad').value = '';
       actualizarUISegunModalidad();
+      seleccionarDuracionReunion(1);
       seleccionarBloqueHorario('');
       semanaInicioIso = mondayOfWeekISO(r.fecha_reunion);
       cerrarModalNuevaReunion();
@@ -3300,30 +3550,42 @@
     if (event.currentTarget) event.currentTarget.classList.remove('is-dragging');
     const sec = document.getElementById('calendario-reuniones');
     if (sec) sec.classList.remove('is-dragging-any');
-    document.querySelectorAll('button.cal-free-btn.drop-hover').forEach(b => b.classList.remove('drop-hover'));
+    document.querySelectorAll('button.cal-free-btn.drop-hover, button.cal-free-btn.drop-invalid').forEach(b => b.classList.remove('drop-hover', 'drop-invalid'));
   }
 
-  function permitirDropBloque(event) {
+  function evaluarDropBloque(fecha, hora) {
+    if (!draggingReunionId) return true;
+    const rDrag = todasLasReuniones.find(item => Number(item.id) === Number(draggingReunionId));
+    const dur = Math.max(1, Number(rDrag?.duracion_bloques) || 1);
+    const ocupados = ocupadosExpandidosPorDia(fecha, draggingReunionId);
+    return bloqueCabeParaDuracion(hora, dur, ocupados).ok;
+  }
+
+  function permitirDropBloque(event, fecha, hora) {
     if (!draggingReunionId && !(event.dataTransfer && event.dataTransfer.types && event.dataTransfer.types.includes('text/plain'))) return;
     event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    event.currentTarget.classList.add('drop-hover');
+    const ok = evaluarDropBloque(fecha, hora);
+    if (event.dataTransfer) event.dataTransfer.dropEffect = ok ? 'move' : 'none';
+    event.currentTarget.classList.toggle('drop-hover', ok);
+    event.currentTarget.classList.toggle('drop-invalid', !ok);
   }
 
-  function entrarDropBloque(event) {
+  function entrarDropBloque(event, fecha, hora) {
     event.preventDefault();
-    event.currentTarget.classList.add('drop-hover');
+    const ok = evaluarDropBloque(fecha, hora);
+    event.currentTarget.classList.toggle('drop-hover', ok);
+    event.currentTarget.classList.toggle('drop-invalid', !ok);
   }
 
   function salirDropBloque(event) {
     if (!event.relatedTarget || !event.currentTarget.contains(event.relatedTarget)) {
-      event.currentTarget.classList.remove('drop-hover');
+      event.currentTarget.classList.remove('drop-hover', 'drop-invalid');
     }
   }
 
   async function soltarCitaEnBloque(event, nuevaFecha, nuevaHora) {
     event.preventDefault();
-    event.currentTarget.classList.remove('drop-hover');
+    event.currentTarget.classList.remove('drop-hover', 'drop-invalid');
     const sec = document.getElementById('calendario-reuniones');
     if (sec) sec.classList.remove('is-dragging-any');
     const rawId = draggingReunionId || (event.dataTransfer ? Number(event.dataTransfer.getData('text/plain')) : 0);
@@ -3340,46 +3602,51 @@
 
   function actualizarSelectHorasDetalle(idNum, horaActualPreferida) {
     const fechaInput = document.getElementById('det-move-fecha');
+    const durInput = document.getElementById('det-move-duracion');
     const sel = document.getElementById('det-move-hora');
     const hint = document.getElementById('det-move-hint');
     if (!fechaInput || !sel) return;
     const fecha = (fechaInput.value || '').trim();
     const r = todasLasReuniones.find(item => Number(item.id) === Number(idNum));
+    const dur = Math.max(1, Number(durInput?.value || r?.duracion_bloques || 1));
     if (esFinDeSemanaUI(fecha)) {
       sel.innerHTML = `<option value="">Fin de semana</option>`;
       if (hint) hint.textContent = '⚠️ Benjamín atiende de lunes a viernes. Selecciona un día hábil.';
       return;
     }
-    const ocupadosOtros = new Set(
-      todasLasReuniones
-        .filter(item => item.fecha_reunion === fecha && item.estado !== 'cancelada' && Number(item.id) !== Number(idNum))
-        .map(item => item.hora_reunion)
-    );
-    const libres = BLOQUES_POR_DEFECTO.filter(h => !ocupadosOtros.has(h));
+    const ocupadosOtros = ocupadosExpandidosPorDia(fecha, idNum);
+    const libres = BLOQUES_POR_DEFECTO.filter(h => bloqueCabeParaDuracion(h, dur, ocupadosOtros).ok);
     if (!libres.length) {
-      sel.innerHTML = `<option value="">Sin cupos</option>`;
-      if (hint) hint.textContent = `⚠️ Todos los bloques de ${fecha} están ocupados.`;
+      sel.innerHTML = `<option value="">Sin cupos para ${dur}h</option>`;
+      if (hint) hint.textContent = `⚠️ No hay ${dur} hora(s) consecutivas disponibles el ${fecha}.`;
       return;
     }
-    const prefer = horaActualPreferida || (r && r.fecha_reunion === fecha ? r.hora_reunion : libres[0]);
-    sel.innerHTML = libres.map(h => `<option value="${esc(h)}"${h === prefer ? ' selected' : ''}>${esc(h)} hrs</option>`).join('');
-    if (hint) hint.textContent = `${libres.length} bloque(s) disponible(s) el ${fecha}.`;
+    const preferRaw = horaActualPreferida || (r && r.fecha_reunion === fecha ? r.hora_reunion : libres[0]);
+    const prefer = libres.includes(preferRaw) ? preferRaw : libres[0];
+    sel.innerHTML = libres.map(h => {
+      const lbl = dur > 1 ? `${formatRangoHoraCorto(h, dur)} (${dur}h)` : `${h} hrs`;
+      return `<option value="${esc(h)}"${h === prefer ? ' selected' : ''}>${esc(lbl)}</option>`;
+    }).join('');
+    if (hint) hint.textContent = `${libres.length} horario(s) válido(s) para ${dur}h el ${fecha}.`;
   }
 
   async function confirmarMoverDesdeDetalle(idNum) {
     const fecha = (document.getElementById('det-move-fecha')?.value || '').trim();
     const hora = (document.getElementById('det-move-hora')?.value || '').trim();
+    const dur = Math.max(1, Number(document.getElementById('det-move-duracion')?.value) || 1);
     if (!fecha || !hora) {
-      mostrarToast('⚠️ Elige un día hábil y un horario disponible.', 'err');
+      mostrarToast('⚠️ Elige un día hábil y un horario disponible donde quepa esa duración.', 'err');
       return;
     }
-    await reprogramarReunion(idNum, fecha, hora);
+    await reprogramarReunion(idNum, fecha, hora, dur);
   }
 
-  async function reprogramarReunion(idNum, nuevaFecha, nuevaHora) {
+  async function reprogramarReunion(idNum, nuevaFecha, nuevaHora, nuevaDuracion = null) {
     const actual = todasLasReuniones.find(item => Number(item.id) === Number(idNum));
-    if (actual && actual.fecha_reunion === nuevaFecha && actual.hora_reunion === nuevaHora) {
-      mostrarToast(`ℹ️ La cita #R-${idNum} ya está en ${formatDiaCorto(nuevaFecha)} ${nuevaHora} hrs.`, 'ok');
+    const durActual = Math.max(1, Number(actual?.duracion_bloques) || 1);
+    const durFinal = nuevaDuracion ? Math.max(1, Number(nuevaDuracion) || 1) : durActual;
+    if (actual && actual.fecha_reunion === nuevaFecha && actual.hora_reunion === nuevaHora && durActual === durFinal) {
+      mostrarToast(`ℹ️ La cita #R-${idNum} ya está en ${formatDiaCorto(nuevaFecha)} ${formatRangoHoraCorto(nuevaHora, durFinal)}.`, 'ok');
       return;
     }
     if (esFinDeSemanaUI(nuevaFecha)) {
@@ -3387,10 +3654,12 @@
       return;
     }
     try {
+      const payload = { fecha_reunion: nuevaFecha, hora_reunion: nuevaHora };
+      if (nuevaDuracion !== null) payload.duracion_bloques = durFinal;
       const res = await fetch(`/api/reuniones/${idNum}`, {
         method: 'PATCH',
         headers: headersAutenticados(),
-        body: JSON.stringify({ fecha_reunion: nuevaFecha, hora_reunion: nuevaHora }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
@@ -3399,9 +3668,11 @@
         return;
       }
       const actualizado = json.data || {};
+      const durSaved = Math.max(1, Number(actualizado.duracion_bloques) || durFinal);
       const esVisita = Boolean(actualizado.caso_id);
       const etiqueta = esVisita ? `Visita Ticket #${actualizado.caso_id}` : `Reunión #R-${idNum}`;
-      mostrarToast(`✅ ${etiqueta} movida a ${formatDiaCorto(nuevaFecha)} ${nuevaHora} hrs`, 'ok');
+      const horaDesc = durSaved > 1 ? `${formatRangoHoraCorto(nuevaHora, durSaved)} (${durSaved}h)` : `${nuevaHora} hrs`;
+      mostrarToast(`✅ ${etiqueta} actualizada a ${formatDiaCorto(nuevaFecha)} · ${horaDesc}`, 'ok');
       semanaInicioIso = mondayOfWeekISO(nuevaFecha);
       cerrarModalDetalleReunion();
       await Promise.all([cargarReuniones(), cargarTickets()]);
