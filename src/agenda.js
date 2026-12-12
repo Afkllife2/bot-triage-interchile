@@ -5,17 +5,10 @@
  * para reuniones comerciales con Benjamín Yáñez ([INT-HU-23] / AAI-102).
  */
 
-const BLOQUES_HORARIOS_BENJAMIN = [
-  '09:00',
-  '10:00',
-  '11:00',
-  '12:00',
-  '14:00',
-  '15:00',
-  '16:00',
-  '17:00',
-  '18:00',
-];
+const BLOQUES_MANANA = ['09:00', '10:00', '11:00', '12:00'];
+const BLOQUES_TARDE = ['14:00', '15:00', '16:00', '17:00', '18:00'];
+const BLOQUES_HORARIOS_BENJAMIN = [...BLOQUES_MANANA, ...BLOQUES_TARDE];
+const MAX_DURACION_BLOQUES = 5;
 
 const MODALIDADES_VALIDAS = new Set(['Presencial', 'Online']);
 const ESTADOS_REUNION_VALIDOS = new Set([
@@ -251,12 +244,97 @@ function siguienteDiaHabil(fechaStr) {
 }
 
 /**
+ * Normaliza la duración en bloques de 1 hora (1 a 5 bloques consecutivos dentro de la misma jornada).
+ */
+function normalizarDuracionBloques(valor, { defecto = 1 } = {}) {
+  if (valor === undefined || valor === null || valor === '') return defecto;
+  const n = Number(valor);
+  if (!Number.isInteger(n) || n < 1 || n > MAX_DURACION_BLOQUES) {
+    return null;
+  }
+  return n;
+}
+
+/**
+ * Expande una hora de inicio y duración (`duracionBloques`) en los bloques horarios ocupados,
+ * validando que no cruce la colación (13:00–14:00) ni exceda el cierre de jornada (18:00 → 19:00).
+ */
+function expandirBloquesReunion(horaInicio, duracionBloques = 1) {
+  const horaNorm = normalizarHoraReunion(String(horaInicio || ''));
+  const dur = normalizarDuracionBloques(duracionBloques, { defecto: null });
+  if (!dur) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'duracion_invalida',
+      codigo: 'DURACION_INVALIDA',
+      bloques: [],
+      message: `La duración debe ser entre 1 y ${MAX_DURACION_BLOQUES} bloques horarios de 1 hora.`,
+    };
+  }
+  if (!horaNorm || !BLOQUES_HORARIOS_BENJAMIN.includes(horaNorm)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'fuera_de_horario',
+      codigo: 'FUERA_DE_HORARIO',
+      bloques: [],
+      message: `El horario solicitado (${String(horaInicio || '').trim() || 'inválido'}) está fuera de los bloques de atención de Benjamín Yáñez (09:00–12:00 y 14:00–18:00).`,
+    };
+  }
+
+  const esManana = BLOQUES_MANANA.includes(horaNorm);
+  const turno = esManana ? BLOQUES_MANANA : BLOQUES_TARDE;
+  const idx = turno.indexOf(horaNorm);
+  if (idx + dur > turno.length) {
+    const limiteTxt = esManana ? 'la hora de colación (13:00–14:00 hrs)' : 'el cierre de jornada (19:00 hrs)';
+    return {
+      ok: false,
+      status: 400,
+      error: 'duracion_excede_jornada',
+      codigo: 'DURACION_EXCEDE_JORNADA',
+      bloques: [],
+      message: `Una reserva de ${dur} hora(s) comenzando a las ${horaNorm} hrs sobrepasa ${limiteTxt}. Elige un bloque más temprano.`,
+    };
+  }
+
+  return {
+    ok: true,
+    duracion_bloques: dur,
+    bloques: turno.slice(idx, idx + dur),
+  };
+}
+
+/**
+ * Formatea rango legible ("10:00–12:00") para un bloque de inicio y duración.
+ */
+function formatearRangoHorarioReunion(horaInicio, duracionBloques = 1) {
+  const horaNorm = normalizarHoraReunion(String(horaInicio || '')) || String(horaInicio || '');
+  if (!/^\d{2}:\d{2}$/.test(horaNorm)) return horaNorm;
+  const dur = normalizarDuracionBloques(duracionBloques, { defecto: 1 }) || 1;
+  const startH = Number(horaNorm.slice(0, 2));
+  const endH = startH + dur;
+  return `${horaNorm}–${String(endH).padStart(2, '0')}:00`;
+}
+
+/**
  * Valida reglas operativas reales de la agenda de Benjamín Yáñez:
  * - Solo días hábiles (lunes a viernes).
  * - Sin fechas pasadas respecto a `hoy` (zona Chile).
- * - Exclusivamente dentro de `BLOQUES_HORARIOS_BENJAMIN` (09:00–12:00 y 14:00–18:00; 13:00 colación).
+ * - Exclusivamente dentro de `BLOQUES_HORARIOS_BENJAMIN` y sin cruzar colación / cierre.
  */
-function validarReglaHorarioBenjamin({ fecha, hora, hoy = null } = {}) {
+function validarReglaHorarioBenjamin({ fecha, hora, duracion_bloques = 1, hoy = null } = {}) {
+  const dur = normalizarDuracionBloques(duracion_bloques, { defecto: null });
+  if (!dur) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'duracion_invalida',
+      codigo: 'DURACION_INVALIDA',
+      message: `La duración debe ser entre 1 y ${MAX_DURACION_BLOQUES} bloques horarios de 1 hora.`,
+    };
+  }
+
   const fechaNorm = normalizarFechaReunion(String(fecha || ''));
   if (!fechaNorm) {
     return {
@@ -301,7 +379,8 @@ function validarReglaHorarioBenjamin({ fecha, hora, hoy = null } = {}) {
     const minSolicitado = rawMatch
       ? Math.min(Number(rawMatch[1]), 23) * 60 + Math.min(Number(rawMatch[2] || 0), 59)
       : 9 * 60;
-    const sugs = [...BLOQUES_HORARIOS_BENJAMIN]
+    const sugs = BLOQUES_HORARIOS_BENJAMIN
+      .filter((b) => expandirBloquesReunion(b, dur).ok)
       .sort((a, b) => Math.abs(horaAMinutos(a) - minSolicitado) - Math.abs(horaAMinutos(b) - minSolicitado))
       .slice(0, 3);
     return {
@@ -314,16 +393,44 @@ function validarReglaHorarioBenjamin({ fecha, hora, hoy = null } = {}) {
     };
   }
 
-  return { ok: true, fecha: fechaNorm, hora: horaNorm };
+  const exp = expandirBloquesReunion(horaNorm, dur);
+  if (!exp.ok) {
+    return {
+      ...exp,
+      sugerencias: sugerirHorariosCercanos(horaNorm, [], 3, dur),
+    };
+  }
+
+  return {
+    ok: true,
+    fecha: fechaNorm,
+    hora: horaNorm,
+    duracion_bloques: dur,
+    bloques: exp.bloques,
+  };
 }
 
 /**
- * Calcula bloques disponibles y ocupados para una fecha determinada.
+ * Calcula bloques disponibles y ocupados para una fecha determinada,
+ * expandiendo cada cita activa según su `duracion_bloques`.
  */
-function calcularDisponibilidadDia(fecha, horasOcupadas = []) {
-  const ocupadosSet = new Set(
-    (horasOcupadas || []).map((h) => normalizarHoraReunion(String(h)) || String(h))
-  );
+function calcularDisponibilidadDia(fecha, horasOReunionesOcupadas = []) {
+  const ocupadosSet = new Set();
+  for (const item of horasOReunionesOcupadas || []) {
+    if (typeof item === 'string') {
+      const h = normalizarHoraReunion(item) || item;
+      ocupadosSet.add(h);
+    } else if (item && typeof item === 'object') {
+      const hIni = normalizarHoraReunion(String(item.hora_reunion || item.hora || ''));
+      const dur = normalizarDuracionBloques(item.duracion_bloques, { defecto: 1 }) || 1;
+      const exp = hIni ? expandirBloquesReunion(hIni, dur) : null;
+      if (exp && exp.ok) {
+        exp.bloques.forEach((b) => ocupadosSet.add(b));
+      } else if (hIni) {
+        ocupadosSet.add(hIni);
+      }
+    }
+  }
   const disponibles = BLOQUES_HORARIOS_BENJAMIN.filter((b) => !ocupadosSet.has(b));
   const ocupados = [...ocupadosSet].sort();
 
@@ -336,15 +443,20 @@ function calcularDisponibilidadDia(fecha, horasOcupadas = []) {
 }
 
 /**
- * Sugiere los bloques libres más cercanos en minutos a la hora solicitada (CA-3).
+ * Sugiere los bloques libres más cercanos en minutos a la hora solicitada donde quepa `duracionBloques` (CA-3).
  */
-function sugerirHorariosCercanos(horaSolicitada, horasOcupadas = [], max = 3) {
+function sugerirHorariosCercanos(horaSolicitada, horasOcupadas = [], max = 3, duracionBloques = 1) {
   const ocupadosSet = new Set(horasOcupadas || []);
   const normHora = normalizarHoraReunion(horaSolicitada) || '10:00';
+  const dur = normalizarDuracionBloques(duracionBloques, { defecto: 1 }) || 1;
   const targetMin = horaAMinutos(normHora);
 
   return BLOQUES_HORARIOS_BENJAMIN
-    .filter((b) => !ocupadosSet.has(b) && b !== normHora)
+    .filter((b) => {
+      if (b === normHora) return false;
+      const exp = expandirBloquesReunion(b, dur);
+      return exp.ok && exp.bloques.every((slot) => !ocupadosSet.has(slot));
+    })
     .sort((a, b) => Math.abs(horaAMinutos(a) - targetMin) - Math.abs(horaAMinutos(b) - targetMin))
     .slice(0, max);
 }
@@ -369,10 +481,14 @@ function construirMensajeReunionWhatsApp(respuestaBase, resultadoReserva, { fech
     const lineaModalidad = modNorm === 'Presencial'
       ? `• Modalidad: 📍 Presencial — Lugar: ${detalleMod}`
       : `• Modalidad: 💻 Online — ${detalleMod}`;
+    const durBloques = normalizarDuracionBloques(r.duracion_bloques, { defecto: 1 }) || 1;
+    const fechaHoraLinea = durBloques > 1
+      ? `• Fecha: ${r.fecha_reunion} de ${formatearRangoHorarioReunion(r.hora_reunion, durBloques)} hrs (${durBloques}h)`
+      : `• Fecha: ${r.fecha_reunion} a las ${r.hora_reunion} hrs`;
     const bloqueConfirmacion = [
       `📅 *Solicitud de reunión registrada con Benjamín Yáñez* (Reserva #R-${r.id})`,
       `• Estado: ${estadoLegible}`,
-      `• Fecha: ${r.fecha_reunion} a las ${r.hora_reunion} hrs`,
+      fechaHoraLinea,
       lineaModalidad,
       `• Contacto: Benjamin@interchileclima.cl / +56 9 9440 2632`,
     ].join('\n');
@@ -413,7 +529,10 @@ function construirMensajeReunionWhatsApp(respuestaBase, resultadoReserva, { fech
 }
 
 module.exports = {
+  BLOQUES_MANANA,
+  BLOQUES_TARDE,
   BLOQUES_HORARIOS_BENJAMIN,
+  MAX_DURACION_BLOQUES,
   MODALIDADES_VALIDAS,
   ESTADOS_REUNION_VALIDOS,
   DETALLE_ONLINE_DEFECTO,
@@ -424,6 +543,9 @@ module.exports = {
   fechaHoraChileAIsoUTC,
   normalizarFechaReunion,
   normalizarHoraReunion,
+  normalizarDuracionBloques,
+  expandirBloquesReunion,
+  formatearRangoHorarioReunion,
   normalizarModalidad,
   construirDetalleModalidad,
   validarDetalleModalidad,

@@ -9,6 +9,7 @@ const {
   fechaHoraChileAIsoUTC,
   normalizarFechaReunion,
   normalizarHoraReunion,
+  normalizarDuracionBloques,
   normalizarModalidad,
   construirDetalleModalidad,
   validarDetalleModalidad,
@@ -122,12 +123,17 @@ async function ensureReunionesSchema(client) {
       motivo TEXT NOT NULL DEFAULT 'Evaluación comercial con Benjamín Yáñez',
       origen VARCHAR(30) NOT NULL DEFAULT 'dashboard' CHECK (origen IN ('whatsapp', 'dashboard')),
       estado VARCHAR(30) NOT NULL DEFAULT 'ingresada' CHECK (estado IN ('ingresada', 'confirmada', 'reagendada', 'cancelada', 'completada')),
+      duracion_bloques INTEGER NOT NULL DEFAULT 1 CHECK (duracion_bloques BETWEEN 1 AND 5),
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     ALTER TABLE public.reuniones
       ADD COLUMN IF NOT EXISTS detalle_modalidad TEXT NULL,
-      ADD COLUMN IF NOT EXISTS caso_id INTEGER NULL REFERENCES public.casos_triage(id) ON DELETE SET NULL;
+      ADD COLUMN IF NOT EXISTS caso_id INTEGER NULL REFERENCES public.casos_triage(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS duracion_bloques INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE public.reuniones DROP CONSTRAINT IF EXISTS reuniones_duracion_bloques_check;
+    ALTER TABLE public.reuniones ADD CONSTRAINT reuniones_duracion_bloques_check
+      CHECK (duracion_bloques BETWEEN 1 AND 5);
     ALTER TABLE public.reuniones DROP CONSTRAINT IF EXISTS reuniones_estado_check;
     ALTER TABLE public.reuniones ADD CONSTRAINT reuniones_estado_check
       CHECK (estado IN ('ingresada', 'confirmada', 'reagendada', 'cancelada', 'completada'));
@@ -563,6 +569,7 @@ async function getTicketById(id) {
 async function actualizarEstadoTicket(id, {
   estado,
   fecha_visita,
+  duracion_bloques,
   detalle_modalidad,
   validar_horario_benjamin = false,
   expected_updated_at,
@@ -571,6 +578,15 @@ async function actualizarEstadoTicket(id, {
   if (!Number.isInteger(numId) || numId <= 0) {
     return { error: 'invalid_id', status: 400, message: 'ID de ticket inválido' };
   }
+  const durBloquesNorm = normalizarDuracionBloques(duracion_bloques, { defecto: null });
+  if (duracion_bloques !== undefined && !durBloquesNorm) {
+    return {
+      error: 'duracion_invalida',
+      status: 400,
+      message: 'La duración debe ser entre 1 y 5 bloques horarios de 1 hora',
+    };
+  }
+  const durBloquesFinal = durBloquesNorm || 1;
   const estadoNorm = typeof estado === 'string' ? estado.trim().toLowerCase() : '';
   if (!estadoNorm || !ESTADOS_VALIDOS.has(estadoNorm)) {
     return {
@@ -615,6 +631,7 @@ async function actualizarEstadoTicket(id, {
     const reglaBen = validarReglaHorarioBenjamin({
       fecha: visitaChilePre?.fecha || '',
       hora: visitaChilePre?.hora || '',
+      duracion_bloques: durBloquesFinal,
     });
     if (!reglaBen.ok) {
       return {
@@ -679,6 +696,8 @@ async function actualizarEstadoTicket(id, {
     }
 
     if (estadoNorm === 'agendado' && nuevaFechaVisita && visitaChile) {
+      const visStartH = Number(visitaChile.bloque.slice(0, 2));
+      const visEndH = visStartH + durBloquesFinal;
       const choqueVisita = await client.query(
         `SELECT id, 'ticket' AS origen
          FROM casos_triage
@@ -692,9 +711,10 @@ async function actualizarEstadoTicket(id, {
          WHERE estado <> 'cancelada'
            AND (caso_id IS NULL OR caso_id <> $1)
            AND fecha_reunion = $3::date
-           AND hora_reunion = $4
+           AND SPLIT_PART(hora_reunion, ':', 1)::int < $5
+           AND (SPLIT_PART(hora_reunion, ':', 1)::int + COALESCE(duracion_bloques, 1)) > $4
          LIMIT 1`,
-        [numId, nuevaFechaVisita, visitaChile.fecha, visitaChile.bloque]
+        [numId, nuevaFechaVisita, visitaChile.fecha, visStartH, visEndH]
       );
       if (Array.isArray(choqueVisita?.rows) && choqueVisita.rows.length > 0) {
         const hit = choqueVisita.rows[0];
@@ -745,19 +765,20 @@ async function actualizarEstadoTicket(id, {
                modalidad = 'Presencial',
                detalle_modalidad = $6,
                motivo = $7,
+               duracion_bloques = $8,
                estado = 'confirmada',
                updated_at = CURRENT_TIMESTAMP
-           WHERE caso_id = $8 AND estado <> 'cancelada'
+           WHERE caso_id = $9 AND estado <> 'cancelada'
            RETURNING id`,
-          [rawCurrentRow.cliente_id || null, cliNombre, telLimpio, visitaChile.fecha, visitaChile.bloque, direccionVisita, motivoVisita, numId]
+          [rawCurrentRow.cliente_id || null, cliNombre, telLimpio, visitaChile.fecha, visitaChile.bloque, direccionVisita, motivoVisita, durBloquesFinal, numId]
         );
         if (!updReu || !Array.isArray(updReu.rows) || updReu.rows.length === 0) {
           await client.query(
             `INSERT INTO public.reuniones (
                cliente_id, caso_id, cliente_nombre, telefono, fecha_reunion, hora_reunion,
-               modalidad, detalle_modalidad, motivo, origen, estado
-             ) VALUES ($1, $2, $3, $4, $5::date, $6, 'Presencial', $7, $8, 'dashboard', 'confirmada')`,
-            [rawCurrentRow.cliente_id || null, numId, cliNombre, telLimpio, visitaChile.fecha, visitaChile.bloque, direccionVisita, motivoVisita]
+               modalidad, detalle_modalidad, motivo, duracion_bloques, origen, estado
+             ) VALUES ($1, $2, $3, $4, $5::date, $6, 'Presencial', $7, $8, $9, 'dashboard', 'confirmada')`,
+            [rawCurrentRow.cliente_id || null, numId, cliNombre, telLimpio, visitaChile.fecha, visitaChile.bloque, direccionVisita, motivoVisita, durBloquesFinal]
           );
         }
       } else if (estadoNorm === 'resuelto') {
@@ -818,6 +839,7 @@ function normalizarReunionRow(row) {
     telefono: row.telefono || null,
     fecha_reunion: fechaStr,
     hora_reunion: row.hora_reunion || null,
+    duracion_bloques: normalizarDuracionBloques(row.duracion_bloques, { defecto: 1 }) || 1,
     modalidad,
     detalle_modalidad: construirDetalleModalidad({
       modalidad,
@@ -878,6 +900,7 @@ async function listarReuniones({ fecha, incluirCanceladas = false, todos = false
         COALESCE(NULLIF(r.telefono, ''), c.telefono) AS telefono,
         TO_CHAR(r.fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
         r.hora_reunion,
+        COALESCE(r.duracion_bloques, 1) AS duracion_bloques,
         r.modalidad,
         r.detalle_modalidad,
         r.motivo,
@@ -893,11 +916,12 @@ async function listarReuniones({ fecha, incluirCanceladas = false, todos = false
     const resList = await client.query(listQuery, params);
 
     const resDia = await client.query(
-      `SELECT hora_reunion FROM public.reuniones WHERE fecha_reunion = $1::date AND estado <> 'cancelada'`,
+      `SELECT hora_reunion, COALESCE(duracion_bloques, 1) AS duracion_bloques
+       FROM public.reuniones
+       WHERE fecha_reunion = $1::date AND estado <> 'cancelada'`,
       [fechaObjetivo]
     );
-    const horasOcupadas = resDia.rows.map((r) => r.hora_reunion);
-    const disponibilidad = calcularDisponibilidadDia(fechaObjetivo, horasOcupadas);
+    const disponibilidad = calcularDisponibilidadDia(fechaObjetivo, resDia.rows || []);
 
     return {
       ok: true,
@@ -981,6 +1005,7 @@ async function crearReservaReunion(payload = {}) {
   const reglaHorario = validarReglaHorarioBenjamin({
     fecha: String(payload.fecha_reunion || payload.fecha || ''),
     hora: String(payload.hora_reunion || payload.hora || ''),
+    duracion_bloques: payload.duracion_bloques !== undefined ? payload.duracion_bloques : 1,
     hoy: payload.hoy_referencia || null,
   });
   if (!reglaHorario.ok) {
@@ -989,6 +1014,8 @@ async function crearReservaReunion(payload = {}) {
 
   const fechaNorm = reglaHorario.fecha;
   const horaNorm = reglaHorario.hora;
+  const durNorm = reglaHorario.duracion_bloques || 1;
+  const bloquesRequeridos = reglaHorario.bloques || [horaNorm];
 
   let client;
   try {
@@ -1016,36 +1043,40 @@ async function crearReservaReunion(payload = {}) {
       }
     }
 
-    // Verificar bloques ocupados del día y prevenir topón (CA-3)
+    // Verificar bloques ocupados del día (expandiendo duraciones > 1h) y prevenir topón (CA-3)
     const ocupadasRes = await client.query(
-      `SELECT hora_reunion FROM public.reuniones
+      `SELECT hora_reunion, COALESCE(duracion_bloques, 1) AS duracion_bloques
+       FROM public.reuniones
        WHERE fecha_reunion = $1::date AND estado <> 'cancelada'
        FOR UPDATE`,
       [fechaNorm]
     );
-    const horasOcupadas = ocupadasRes.rows.map((r) => r.hora_reunion);
-    if (horasOcupadas.includes(horaNorm)) {
+    const horasOcupadas = calcularDisponibilidadDia(fechaNorm, ocupadasRes.rows || []).ocupados;
+    if (bloquesRequeridos.some((b) => horasOcupadas.includes(b))) {
       await client.query('ROLLBACK');
-      const sugerencias = sugerirHorariosCercanos(horaNorm, horasOcupadas, 3);
+      const sugerencias = sugerirHorariosCercanos(horaNorm, horasOcupadas, 3, durNorm);
       return {
         ok: false,
         error: 'horario_ocupado',
         codigo: 'HORARIO_OCUPADO',
         status: 409,
-        message: `El bloque ${fechaNorm} a las ${horaNorm} hrs ya se encuentra reservado con Benjamín Yáñez`,
+        message: durNorm > 1
+          ? `El rango de ${durNorm} horas desde las ${horaNorm} hrs el ${fechaNorm} choca con otra reserva de Benjamín Yáñez`
+          : `El bloque ${fechaNorm} a las ${horaNorm} hrs ya se encuentra reservado con Benjamín Yáñez`,
         sugerencias,
       };
     }
 
     const insertRes = await client.query(
       `INSERT INTO public.reuniones (
-        cliente_id, cliente_nombre, telefono, fecha_reunion, hora_reunion,
+        cliente_id, cliente_nombre, telefono, fecha_reunion, hora_reunion, duracion_bloques,
         modalidad, detalle_modalidad, motivo, origen, estado
-      ) VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, 'ingresada')
+      ) VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, $10, 'ingresada')
       RETURNING id, cliente_id, caso_id, cliente_nombre, telefono,
                 TO_CHAR(fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
-                hora_reunion, modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at`,
-      [clienteId, nombreRaw, telefonoRaw, fechaNorm, horaNorm, modalidadNorm, detalleModalidadNorm, motivoNorm, origenNorm]
+                hora_reunion, COALESCE(duracion_bloques, 1) AS duracion_bloques,
+                modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at`,
+      [clienteId, nombreRaw, telefonoRaw, fechaNorm, horaNorm, durNorm, modalidadNorm, detalleModalidadNorm, motivoNorm, origenNorm]
     );
 
     await client.query('COMMIT');
@@ -1080,13 +1111,14 @@ async function crearReservaReunion(payload = {}) {
  * Actualiza el estado y/o reprograma la fecha/hora de una reunión con Benjamín (Drag & Drop o modal),
  * validando horario hábil, topones (HTTP 409) y sincronizando visitas de Tickets vinculadas (`caso_id`).
  */
-async function actualizarEstadoReunion(id, { estado, fecha_reunion, hora_reunion } = {}) {
+async function actualizarEstadoReunion(id, { estado, fecha_reunion, hora_reunion, duracion_bloques } = {}) {
   const numId = Number(id);
   if (!Number.isInteger(numId) || numId <= 0) {
     return { ok: false, error: 'invalid_id', status: 400, message: 'ID de reunión inválido' };
   }
 
-  const quiereReprogramar = fecha_reunion !== undefined || hora_reunion !== undefined;
+  const quiereReprogramar =
+    fecha_reunion !== undefined || hora_reunion !== undefined || duracion_bloques !== undefined;
   const estadoNorm = typeof estado === 'string' && estado.trim() ? estado.trim().toLowerCase() : '';
   if (estadoNorm && !ESTADOS_REUNION_VALIDOS.has(estadoNorm)) {
     return {
@@ -1117,7 +1149,8 @@ async function actualizarEstadoReunion(id, { estado, fecha_reunion, hora_reunion
          WHERE id = $2
          RETURNING id, cliente_id, caso_id, cliente_nombre, telefono,
                    TO_CHAR(fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
-                   hora_reunion, modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at`,
+                   hora_reunion, COALESCE(duracion_bloques, 1) AS duracion_bloques,
+                   modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at`,
         [estadoNorm, numId]
       );
       if (updRes.rows.length === 0) {
@@ -1147,7 +1180,8 @@ async function actualizarEstadoReunion(id, { estado, fecha_reunion, hora_reunion
     const curRes = await client.query(
       `SELECT id, cliente_id, caso_id, cliente_nombre, telefono,
               TO_CHAR(fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
-              hora_reunion, modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at
+              hora_reunion, COALESCE(duracion_bloques, 1) AS duracion_bloques,
+              modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at
        FROM public.reuniones
        WHERE id = $1
        FOR UPDATE`,
@@ -1170,7 +1204,12 @@ async function actualizarEstadoReunion(id, { estado, fecha_reunion, hora_reunion
 
     const fechaObjetivo = fecha_reunion !== undefined ? String(fecha_reunion) : actual.fecha_reunion;
     const horaObjetivo = hora_reunion !== undefined ? String(hora_reunion) : actual.hora_reunion;
-    const regla = validarReglaHorarioBenjamin({ fecha: fechaObjetivo, hora: horaObjetivo });
+    const durObjetivo = duracion_bloques !== undefined ? duracion_bloques : (actual.duracion_bloques || 1);
+    const regla = validarReglaHorarioBenjamin({
+      fecha: fechaObjetivo,
+      hora: horaObjetivo,
+      duracion_bloques: durObjetivo,
+    });
     if (!regla.ok) {
       await client.query('ROLLBACK');
       return regla;
@@ -1178,43 +1217,52 @@ async function actualizarEstadoReunion(id, { estado, fecha_reunion, hora_reunion
 
     const fechaNorm = regla.fecha;
     const horaNorm = regla.hora;
-    if (actual.fecha_reunion === fechaNorm && actual.hora_reunion === horaNorm && !estadoNorm) {
+    const durNorm = regla.duracion_bloques || 1;
+    const durActual = Number(actual.duracion_bloques || 1);
+    const fechaHoraCambio = actual.fecha_reunion !== fechaNorm || actual.hora_reunion !== horaNorm;
+    if (!fechaHoraCambio && durActual === durNorm && !estadoNorm) {
       await client.query('COMMIT');
       return { ok: true, status: 200, data: normalizarReunionRow(actual) };
     }
 
     const ocupRes = await client.query(
-      `SELECT hora_reunion
+      `SELECT hora_reunion, COALESCE(duracion_bloques, 1) AS duracion_bloques
        FROM public.reuniones
        WHERE fecha_reunion = $1::date AND estado <> 'cancelada' AND id <> $2
        FOR UPDATE`,
       [fechaNorm, numId]
     );
-    const ocupadas = (ocupRes.rows || []).map((r) => r.hora_reunion);
-    if (ocupadas.includes(horaNorm)) {
+    const ocupadas = calcularDisponibilidadDia(fechaNorm, ocupRes.rows || []).ocupados;
+    if ((regla.bloques || [horaNorm]).some((b) => ocupadas.includes(b))) {
       await client.query('ROLLBACK');
       return {
         ok: false,
         error: 'horario_ocupado',
         codigo: 'HORARIO_OCUPADO',
         status: 409,
-        message: `El bloque ${fechaNorm} a las ${horaNorm} hrs ya está ocupado con Benjamín`,
-        sugerencias: sugerirHorariosCercanos(horaNorm, ocupadas, 3),
+        message: durNorm > 1
+          ? `El rango de ${durNorm} horas desde las ${horaNorm} hrs el ${fechaNorm} choca con otra cita de Benjamín`
+          : `El bloque ${fechaNorm} a las ${horaNorm} hrs ya está ocupado con Benjamín`,
+        sugerencias: sugerirHorariosCercanos(horaNorm, ocupadas, 3, durNorm),
       };
     }
 
-    const estadoFinal = estadoNorm || 'reagendada';
+    const estadoFinal = fechaHoraCambio
+      ? (estadoNorm || 'reagendada')
+      : (estadoNorm || actual.estado || 'ingresada');
     const updRes = await client.query(
       `UPDATE public.reuniones
        SET fecha_reunion = $1::date,
            hora_reunion = $2,
-           estado = $3,
+           duracion_bloques = $3,
+           estado = $4,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $4
+       WHERE id = $5
        RETURNING id, cliente_id, caso_id, cliente_nombre, telefono,
                  TO_CHAR(fecha_reunion, 'YYYY-MM-DD') AS fecha_reunion,
-                 hora_reunion, modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at`,
-      [fechaNorm, horaNorm, estadoFinal, numId]
+                 hora_reunion, COALESCE(duracion_bloques, 1) AS duracion_bloques,
+                 modalidad, detalle_modalidad, motivo, origen, estado, created_at, updated_at`,
+      [fechaNorm, horaNorm, durNorm, estadoFinal, numId]
     );
     const updatedRow = updRes.rows[0];
 

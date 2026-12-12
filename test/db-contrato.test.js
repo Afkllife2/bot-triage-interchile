@@ -625,4 +625,124 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(resFds.ok).toBe(false);
     expect(resFds.status).toBe(400);
   });
+
+  test('Reservas y reprogramación multi-hora (duracion_bloques 2h/3h): colisión por rango (409), colación (400) y cambio de duración', async () => {
+    // Intento de 2h a las 12:00 rechaza antes de consultar BD por cruce con colación
+    const resColacion = await db.crearReservaReunion({
+      cliente_nombre: 'Edificio Norte',
+      fecha_reunion: '2026-12-23',
+      hora_reunion: '12:00',
+      duracion_bloques: 2,
+      modalidad: 'Online',
+    });
+    expect(resColacion.ok).toBe(false);
+    expect(resColacion.status).toBe(400);
+    expect(resColacion.codigo).toBe('DURACION_EXCEDE_JORNADA');
+
+    // Reserva de 2h a las 09:00 choca con una existente a las 10:00 -> 409 HORARIO_OCUPADO
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ hora_reunion: '10:00', duracion_bloques: 1 }] }) // ocupadas
+      .mockResolvedValueOnce({}); // ROLLBACK
+    const resChoqueMulti = await db.crearReservaReunion({
+      cliente_nombre: 'Edificio Norte',
+      fecha_reunion: '2026-12-23',
+      hora_reunion: '09:00',
+      duracion_bloques: 2,
+      modalidad: 'Online',
+    });
+    expect(resChoqueMulti.ok).toBe(false);
+    expect(resChoqueMulti.status).toBe(409);
+    expect(resChoqueMulti.codigo).toBe('HORARIO_OCUPADO');
+
+    // Reserva exitosa de 2h (15:00–17:00)
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ hora_reunion: '10:00', duracion_bloques: 1 }] }) // ocupadas
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 55,
+          cliente_id: null,
+          caso_id: null,
+          cliente_nombre: 'Edificio Norte',
+          telefono: null,
+          fecha_reunion: '2026-12-23',
+          hora_reunion: '15:00',
+          duracion_bloques: 2,
+          modalidad: 'Online',
+          detalle_modalidad: 'Google Meet (enlace se envía al confirmar)',
+          motivo: 'Inspección VRF',
+          origen: 'dashboard',
+          estado: 'ingresada',
+        }],
+      })
+      .mockResolvedValueOnce({}); // COMMIT
+    const resOk2h = await db.crearReservaReunion({
+      cliente_nombre: 'Edificio Norte',
+      fecha_reunion: '2026-12-23',
+      hora_reunion: '15:00',
+      duracion_bloques: 2,
+      modalidad: 'Online',
+      motivo: 'Inspección VRF',
+    });
+    expect(resOk2h.ok).toBe(true);
+    expect(resOk2h.status).toBe(201);
+    expect(resOk2h.data.duracion_bloques).toBe(2);
+
+    // Ampliar cita #55 de 2h -> 3h cuando no hay topón (mantiene hora_reunion y estado)
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 55,
+          caso_id: null,
+          fecha_reunion: '2026-12-23',
+          hora_reunion: '15:00',
+          duracion_bloques: 2,
+          estado: 'confirmada',
+        }],
+      })
+      .mockResolvedValueOnce({ rows: [] }) // otros del día libres
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 55,
+          caso_id: null,
+          fecha_reunion: '2026-12-23',
+          hora_reunion: '15:00',
+          duracion_bloques: 3,
+          modalidad: 'Online',
+          origen: 'dashboard',
+          estado: 'confirmada',
+        }],
+      })
+      .mockResolvedValueOnce({}); // COMMIT
+    const resAmpliar = await db.actualizarEstadoReunion(55, { duracion_bloques: 3 });
+    expect(resAmpliar.ok).toBe(true);
+    expect(resAmpliar.status).toBe(200);
+    expect(resAmpliar.data.duracion_bloques).toBe(3);
+    expect(resAmpliar.data.estado).toBe('confirmada');
+
+    // Drag & Drop de cita de 2h hacia horario donde la 2da hora choca con otra cita de 1h -> 409
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 55,
+          caso_id: null,
+          fecha_reunion: '2026-12-23',
+          hora_reunion: '15:00',
+          duracion_bloques: 2,
+          estado: 'confirmada',
+        }],
+      })
+      .mockResolvedValueOnce({ rows: [{ hora_reunion: '10:00', duracion_bloques: 1 }] })
+      .mockResolvedValueOnce({}); // ROLLBACK
+    const resMoveChoque = await db.actualizarEstadoReunion(55, {
+      fecha_reunion: '2026-12-24',
+      hora_reunion: '09:00',
+    });
+    expect(resMoveChoque.ok).toBe(false);
+    expect(resMoveChoque.status).toBe(409);
+    expect(resMoveChoque.codigo).toBe('HORARIO_OCUPADO');
+  });
 });
