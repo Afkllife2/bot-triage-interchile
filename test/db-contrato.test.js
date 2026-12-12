@@ -520,4 +520,109 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     });
     expect(resMadrugada.status).toBe(400);
   });
+
+  test('Reprogramación Drag & Drop en actualizarEstadoReunion: transacción atómica, sync Ticket 16:00 CLT->UTC, bloqueo 409 y 400 estado no movible', async () => {
+    // Caso 1: mover visita vinculada a caso_id=1 desde 2026-12-24 15:00 hacia 2026-12-23 16:00
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 6,
+          caso_id: 1,
+          cliente_nombre: 'Carlos González',
+          telefono: '56964361272',
+          fecha_reunion: '2026-12-24',
+          hora_reunion: '15:00',
+          modalidad: 'Presencial',
+          origen: 'dashboard',
+          estado: 'confirmada',
+        }],
+      }) // SELECT ... FOR UPDATE
+      .mockResolvedValueOnce({ rows: [] }) // SELECT ocupados FOR UPDATE
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 6,
+          caso_id: 1,
+          cliente_nombre: 'Carlos González',
+          telefono: '56964361272',
+          fecha_reunion: '2026-12-23',
+          hora_reunion: '16:00',
+          modalidad: 'Presencial',
+          origen: 'dashboard',
+          estado: 'reagendada',
+        }],
+      }) // UPDATE public.reuniones ... RETURNING
+      .mockResolvedValueOnce({}) // UPDATE public.casos_triage SET fecha_visita = $1::timestamptz
+      .mockResolvedValueOnce({}); // COMMIT
+
+    const resMove = await db.actualizarEstadoReunion(6, {
+      fecha_reunion: '2026-12-23',
+      hora_reunion: '16:00',
+    });
+    expect(resMove.ok).toBe(true);
+    expect(resMove.status).toBe(200);
+    expect(resMove.data.estado).toBe('reagendada');
+    expect(resMove.data.fecha_reunion).toBe('2026-12-23');
+    expect(resMove.data.hora_reunion).toBe('16:00');
+    const ticketSyncCall = mockQuery.mock.calls.find(c => String(c[0]).includes('UPDATE public.casos_triage'));
+    expect(ticketSyncCall).toBeTruthy();
+    expect(ticketSyncCall[1]).toEqual(['2026-12-23T19:00:00.000Z', 1]);
+
+    // Caso 2: destino ya ocupado por otra cita activa -> ROLLBACK y 409 con sugerencias
+    mockQuery.mockClear();
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 6,
+          caso_id: null,
+          fecha_reunion: '2026-12-23',
+          hora_reunion: '16:00',
+          estado: 'reagendada',
+        }],
+      }) // SELECT ... FOR UPDATE
+      .mockResolvedValueOnce({ rows: [{ hora_reunion: '10:00' }] }) // ocupadas
+      .mockResolvedValueOnce({}); // ROLLBACK
+
+    const resColision = await db.actualizarEstadoReunion(6, {
+      fecha_reunion: '2026-12-22',
+      hora_reunion: '10:00',
+    });
+    expect(resColision.ok).toBe(false);
+    expect(resColision.status).toBe(409);
+    expect(resColision.codigo).toBe('HORARIO_OCUPADO');
+    expect(Array.isArray(resColision.sugerencias)).toBe(true);
+    expect(resColision.sugerencias).not.toContain('10:00');
+
+    // Caso 3: cita cancelada o completada no se puede mover -> 400 estado_no_movible
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({
+        rows: [{ id: 1, fecha_reunion: '2026-12-22', hora_reunion: '11:00', estado: 'completada' }],
+      })
+      .mockResolvedValueOnce({}); // ROLLBACK
+
+    const resNoMovible = await db.actualizarEstadoReunion(1, {
+      fecha_reunion: '2026-12-23',
+      hora_reunion: '11:00',
+    });
+    expect(resNoMovible.ok).toBe(false);
+    expect(resNoMovible.status).toBe(400);
+    expect(resNoMovible.error).toBe('estado_no_movible');
+
+    // Caso 4: rechazo fin de semana (sábado) -> 400
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({
+        rows: [{ id: 6, fecha_reunion: '2026-12-23', hora_reunion: '16:00', estado: 'confirmada' }],
+      })
+      .mockResolvedValueOnce({}); // ROLLBACK
+
+    const resFds = await db.actualizarEstadoReunion(6, {
+      fecha_reunion: '2026-12-26',
+      hora_reunion: '10:00',
+    });
+    expect(resFds.ok).toBe(false);
+    expect(resFds.status).toBe(400);
+  });
 });

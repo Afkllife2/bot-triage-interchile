@@ -77,6 +77,26 @@ function timestampAFechaHoraChile(isoOrDate) {
 }
 
 /**
+ * Convierte fecha ('YYYY-MM-DD') y hora ('HH:mm') en zona Chile (`America/Santiago`) a ISO UTC exacto.
+ */
+function fechaHoraChileAIsoUTC(fechaIso, horaHHmm) {
+  const f = normalizarFechaReunion(String(fechaIso || ''));
+  const h = normalizarHoraReunion(String(horaHHmm || ''));
+  if (!f || !h) return null;
+  const [y, m, d] = f.split('-').map(Number);
+  const [hh, mm] = h.split(':').map(Number);
+  const guessUtc = Date.UTC(y, m - 1, d, hh, mm, 0);
+  for (const offsetHours of [3, 4, 5, 2]) {
+    const candidate = new Date(guessUtc + offsetHours * 3600000);
+    const chk = timestampAFechaHoraChile(candidate);
+    if (chk && chk.fecha === f && chk.hora === h) {
+      return candidate.toISOString();
+    }
+  }
+  return new Date(`${f}T${h}:00-03:00`).toISOString();
+}
+
+/**
  * Valida estrictamente formato calendario `YYYY-MM-DD`.
  */
 function normalizarFechaReunion(valor) {
@@ -401,6 +421,7 @@ module.exports = {
   DETALLE_PRESENCIAL_DEFECTO,
   fechaHoyChile,
   timestampAFechaHoraChile,
+  fechaHoraChileAIsoUTC,
   normalizarFechaReunion,
   normalizarHoraReunion,
   normalizarModalidad,

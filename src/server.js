@@ -585,7 +585,12 @@ app.patch('/api/reuniones/:id', requireTriageAuth, async (req, res) => {
   try {
     const resultado = await db.actualizarEstadoReunion(req.params.id, req.body || {});
     if (!resultado.ok) {
-      return res.status(resultado.status || 400).json({ ok: false, error: resultado.message });
+      return res.status(resultado.status || 400).json({
+        ok: false,
+        error: resultado.message,
+        ...(resultado.codigo ? { codigo: resultado.codigo } : {}),
+        ...(resultado.sugerencias ? { sugerencias: resultado.sugerencias } : {}),
+      });
     }
     return res.status(200).json({ ok: true, data: resultado.data });
   } catch (error) {
