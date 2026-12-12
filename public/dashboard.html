@@ -1498,6 +1498,7 @@
           <button id="flt-resuelto" class="filter-btn" onclick="filtrar('resuelto', this)">✅ Resueltos</button>
           <button id="flt-todos" class="filter-btn" onclick="filtrar('todos', this)">Todos</button>
         </div>
+        <button type="button" id="btn-nuevo-ticket" onclick="abrirModalNuevoTicket()">+ Nuevo Ticket</button>
         <span id="ticket-cat-chip" class="cat-filter-chip"></span>
       </div>
     </div>
@@ -1677,6 +1678,111 @@
       <div id="agenda-feedback" class="agenda-feedback" role="alert"></div>
 
       <button type="button" id="btn-reservar-reunion" style="width:100%;justify-content:center" onclick="crearReservaDashboard()">📅 Reservar Reunión</button>
+    </div>
+  </div>
+
+  <!-- MODAL: NUEVO TICKET MANUAL (Atención telefónica / ingreso directo con estimación D01–E02) -->
+  <div id="modal-nuevo-ticket" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-nuevo-tk-title" onclick="if(event.target===this)cerrarModalNuevoTicket()">
+    <div class="modal-dialog">
+      <div class="agenda-card-header">
+        <div>
+          <span id="modal-nuevo-tk-title" class="agenda-card-title">📋 Nuevo Ticket Manual (Llamada / Directo)</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.45rem">
+          <span id="tk-quote-preview" class="badge badge-normal">$71.400 CLP ref.</span>
+          <button type="button" class="btn-secondary btn-row" onclick="cerrarModalNuevoTicket()" aria-label="Cerrar">✕</button>
+        </div>
+      </div>
+
+      <div class="agenda-form-row">
+        <div class="agenda-field">
+          <label for="tk-cliente">Cliente / Empresa *</label>
+          <input type="text" id="tk-cliente" class="agenda-input" placeholder="Ej: Edificio Apoquindo" />
+        </div>
+        <div class="agenda-field">
+          <label for="tk-telefono">Teléfono contacto *</label>
+          <div class="phone-input-group">
+            <select id="tk-pais-codigo" class="agenda-input phone-cc-select" aria-label="Código de país ticket" onchange="actualizarPlaceholderTelefono('tk')">
+              <option value="56" selected>🇨🇱 +56</option>
+              <option value="otro">🌐 Otro</option>
+            </select>
+            <input type="tel" id="tk-telefono" class="agenda-input" placeholder="Ej: 9 6436 1272" oninput="actualizarPreviewTelefono('tk')" />
+          </div>
+          <span id="tk-tel-preview" class="phone-hint">Estándar E.164: +56 9 XXXX XXXX (o escribe +código)</span>
+        </div>
+      </div>
+
+      <div class="agenda-form-row">
+        <div class="agenda-field">
+          <label for="tk-comuna">Comuna</label>
+          <input type="text" id="tk-comuna" class="agenda-input" placeholder="Ej: Providencia" />
+        </div>
+        <div class="agenda-field">
+          <label for="tk-direccion">Dirección / Sucursal</label>
+          <input type="text" id="tk-direccion" class="agenda-input" placeholder="Ej: Av. Apoquindo 4500, Piso 4" />
+        </div>
+      </div>
+
+      <div class="agenda-form-row" style="grid-template-columns:1.2fr 1fr 0.7fr">
+        <div class="agenda-field">
+          <label for="tk-motivo">Tipo de solicitud</label>
+          <select id="tk-motivo" class="agenda-input" onchange="actualizarPreviewCotizacionTicket()">
+            <option value="Mantención">🔧 Mantención</option>
+            <option value="Falla Técnica">⚠️ Falla Técnica</option>
+            <option value="Instalación">🏗️ Instalación</option>
+            <option value="Proyecto Comercial">🏢 Proyecto Comercial</option>
+          </select>
+        </div>
+        <div class="agenda-field">
+          <label for="tk-prioridad">Prioridad</label>
+          <select id="tk-prioridad" class="agenda-input">
+            <option value="Normal">Normal</option>
+            <option value="Alta">🔴 Urgente (Alta)</option>
+          </select>
+        </div>
+        <div class="agenda-field">
+          <label for="tk-cantidad">Equipos</label>
+          <input type="number" id="tk-cantidad" class="agenda-input" min="1" max="20" value="1" oninput="actualizarPreviewCotizacionTicket()" />
+        </div>
+      </div>
+
+      <div class="agenda-form-row">
+        <div class="agenda-field">
+          <label for="tk-equipo">Equipo HVAC</label>
+          <select id="tk-equipo" class="agenda-input" onchange="actualizarPreviewCotizacionTicket()">
+            <option value="Split muro">Split muro (D01)</option>
+            <option value="Multisplit 2 interiores">Multisplit 2 int. (D04)</option>
+            <option value="Multisplit 3 interiores">Multisplit 3 int. (D05)</option>
+            <option value="Split cassette">Split cassette / 360 (C01)</option>
+            <option value="Split piso cielo">Split piso cielo/techo (C02)</option>
+            <option value="Split ducto">Split ducto (C03)</option>
+            <option value="Unidad interior VRV/VRF">Unidad interior VRV/VRF (C04)</option>
+            <option value="Unidad exterior VRV/VRF">Unidad exterior VRV/VRF (C05)</option>
+            <option value="Fan coil accesible">Fan coil accesible (C06)</option>
+            <option value="Rooftop hasta 10 TR">Rooftop hasta 10 TR (I01)</option>
+            <option value="Chiller aire hasta 30 TR">Chiller aire hasta 30 TR (I06)</option>
+            <option value="Cortina de aire">Cortina de aire (V03)</option>
+            <option value="Extractor industrial">Extractor industrial (V02)</option>
+            <option value="">Otro / Por definir</option>
+          </select>
+        </div>
+        <div class="agenda-field">
+          <label for="tk-marca">Marca (opcional)</label>
+          <input type="text" id="tk-marca" class="agenda-input" placeholder="Ej: Daikin, Carrier, LG, Midea" />
+        </div>
+      </div>
+
+      <div class="agenda-field">
+        <label for="tk-sintoma">Detalle / Síntoma u observación</label>
+        <input type="text" id="tk-sintoma" class="agenda-input" placeholder="Ej: Llamada comercial solicitando mantención semestral" />
+      </div>
+
+      <div id="tk-nuevo-feedback" class="agenda-feedback" role="alert"></div>
+
+      <div style="display:flex;gap:0.55rem;flex-wrap:wrap">
+        <button type="button" id="btn-crear-ticket-solo" class="btn-secondary" style="flex:1;justify-content:center" onclick="crearTicketManualDashboard(false)">📋 Crear Ticket</button>
+        <button type="button" id="btn-crear-ticket-agendar" style="flex:1;justify-content:center" onclick="crearTicketManualDashboard(true)">📅 Crear y Agendar</button>
+      </div>
     </div>
   </div>
 
@@ -1916,19 +2022,19 @@
     return `+${d}`;
   }
 
-  function actualizarPlaceholderTelefono() {
-    const sel = document.getElementById('reunion-pais-codigo');
-    const inp = document.getElementById('reunion-telefono');
+  function actualizarPlaceholderTelefono(prefix = 'reunion') {
+    const sel = document.getElementById(`${prefix}-pais-codigo`);
+    const inp = document.getElementById(`${prefix}-telefono`);
     if (!inp) return;
     const esOtro = sel?.value === 'otro';
     inp.placeholder = esOtro ? 'Ej: +54 9 11 2345 6789' : 'Ej: 9 6436 1272';
-    actualizarPreviewTelefono();
+    actualizarPreviewTelefono(prefix);
   }
 
-  function actualizarPreviewTelefono() {
-    const prevEl = document.getElementById('reunion-tel-preview');
-    const inp = document.getElementById('reunion-telefono');
-    const sel = document.getElementById('reunion-pais-codigo');
+  function actualizarPreviewTelefono(prefix = 'reunion') {
+    const prevEl = document.getElementById(`${prefix}-tel-preview`);
+    const inp = document.getElementById(`${prefix}-telefono`);
+    const sel = document.getElementById(`${prefix}-pais-codigo`);
     if (!prevEl || !inp) return;
     const val = inp.value.trim();
     if (!val) {
@@ -3740,12 +3846,150 @@
     }
   }
 
+  function abrirModalNuevoTicket() {
+    const fb = document.getElementById('tk-nuevo-feedback');
+    if (fb) fb.className = 'agenda-feedback';
+    actualizarPreviewTelefono('tk');
+    actualizarPreviewCotizacionTicket();
+    document.getElementById('modal-nuevo-ticket')?.classList.add('open');
+    document.getElementById('tk-cliente')?.focus();
+  }
+
+  function cerrarModalNuevoTicket() {
+    document.getElementById('modal-nuevo-ticket')?.classList.remove('open');
+  }
+
+  function estimarNetoReferencialUI(motivo, equipo) {
+    if (motivo === 'Instalación' || motivo === 'Proyecto Comercial' || !equipo) return null;
+    const m = equipo.toLowerCase();
+    if (motivo === 'Falla Técnica') {
+      if (m.includes('chiller') || m.includes('rooftop')) return 110000;
+      if (m.includes('vrv')) return 90000;
+      if (m.includes('ducto') || m.includes('fan coil') || m.includes('extractor')) return 55000;
+      if (m.includes('cassette') || m.includes('piso') || m.includes('multisplit')) return 45000;
+      return 35000;
+    }
+    if (m.includes('multisplit 2')) return 120000;
+    if (m.includes('multisplit 3')) return 180000;
+    if (m.includes('cassette')) return 90000;
+    if (m.includes('piso')) return 90000;
+    if (m.includes('ducto')) return 105000;
+    if (m.includes('interior vrv')) return 60000;
+    if (m.includes('exterior vrv')) return 150000;
+    if (m.includes('fan coil')) return 60000;
+    if (m.includes('rooftop')) return 180000;
+    if (m.includes('chiller')) return 360000;
+    if (m.includes('cortina')) return 45000;
+    if (m.includes('extractor')) return 120000;
+    if (m.includes('split')) return 60000;
+    return null;
+  }
+
+  function actualizarPreviewCotizacionTicket() {
+    const badge = document.getElementById('tk-quote-preview');
+    if (!badge) return;
+    const motivo = document.getElementById('tk-motivo')?.value || 'Mantención';
+    const equipo = document.getElementById('tk-equipo')?.value || '';
+    const cant = Math.min(20, Math.max(1, Number(document.getElementById('tk-cantidad')?.value) || 1));
+    const neto = estimarNetoReferencialUI(motivo, equipo);
+    if (neto === null) {
+      badge.textContent = '🟡 Por evaluar';
+      badge.className = 'badge badge-humano';
+      return;
+    }
+    const total = Math.round(neto * cant * 1.19);
+    badge.textContent = `$${total.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} CLP ref.`;
+    badge.className = 'badge badge-normal';
+  }
+
+  async function crearTicketManualDashboard(agendarLuego = false) {
+    const cliente_nombre = (document.getElementById('tk-cliente')?.value || '').trim();
+    const telRaw = (document.getElementById('tk-telefono')?.value || '').trim();
+    const prefijoTel = document.getElementById('tk-pais-codigo')?.value || '56';
+    const sucursal_comuna = (document.getElementById('tk-comuna')?.value || '').trim();
+    const sucursal_direccion = (document.getElementById('tk-direccion')?.value || '').trim();
+    const tipo_solicitud = document.getElementById('tk-motivo')?.value || 'Mantención';
+    const prioridad = document.getElementById('tk-prioridad')?.value || 'Normal';
+    const cantidad_equipos = Math.min(20, Math.max(1, Number(document.getElementById('tk-cantidad')?.value) || 1));
+    const equipo_tipo = document.getElementById('tk-equipo')?.value || '';
+    const equipo_marca = (document.getElementById('tk-marca')?.value || '').trim();
+    const sintoma_observacion = (document.getElementById('tk-sintoma')?.value || '').trim();
+    const fb = document.getElementById('tk-nuevo-feedback');
+
+    if (!cliente_nombre) {
+      if (fb) { fb.className = 'agenda-feedback visible err'; fb.textContent = '⚠️ Ingresa el nombre del cliente o empresa.'; }
+      document.getElementById('tk-cliente')?.focus();
+      return;
+    }
+    if (!telRaw) {
+      if (fb) { fb.className = 'agenda-feedback visible err'; fb.textContent = '⚠️ Ingresa el teléfono de contacto del cliente.'; }
+      document.getElementById('tk-telefono')?.focus();
+      return;
+    }
+    const telNorm = normalizarTelefonoEnvio(telRaw, prefijoTel);
+    if (!telNorm.ok || !telNorm.value) {
+      if (fb) { fb.className = 'agenda-feedback visible err'; fb.textContent = '⚠️ ' + (telNorm.error || 'Teléfono inválido'); }
+      document.getElementById('tk-telefono')?.focus();
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/tickets', {
+        method: 'POST',
+        headers: headersAutenticados(),
+        body: JSON.stringify({
+          cliente_nombre,
+          telefono: telNorm.value,
+          sucursal_comuna,
+          sucursal_direccion,
+          tipo_solicitud,
+          prioridad,
+          cantidad_equipos,
+          equipo_tipo,
+          equipo_marca,
+          sintoma_observacion: sintoma_observacion || `${tipo_solicitud} ingresada desde llamado/panel`,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        if (fb) { fb.className = 'agenda-feedback visible err'; fb.textContent = '⚠️ ' + (json.error || 'No se pudo crear el ticket'); }
+        return;
+      }
+
+      const nuevo = json.data;
+      document.getElementById('tk-cliente').value = '';
+      document.getElementById('tk-telefono').value = '';
+      document.getElementById('tk-comuna').value = '';
+      document.getElementById('tk-direccion').value = '';
+      document.getElementById('tk-marca').value = '';
+      document.getElementById('tk-sintoma').value = '';
+      document.getElementById('tk-motivo').value = 'Mantención';
+      document.getElementById('tk-prioridad').value = 'Normal';
+      document.getElementById('tk-equipo').value = 'Split muro';
+      document.getElementById('tk-cantidad').value = '1';
+      actualizarPreviewTelefono('tk');
+      actualizarPreviewCotizacionTicket();
+
+      cerrarModalNuevoTicket();
+      await cargarTickets();
+      filtrar('activos', document.getElementById('flt-activos'));
+      mostrarToast(`✅ Ticket #${nuevo.id} creado (${nuevo.motivo_principal}${typeof nuevo.cotizacion_total === 'number' ? ' · ' + formatearCLP(nuevo.cotizacion_total) : ' · Por evaluar'}).`, 'ok');
+
+      if (agendarLuego) {
+        abrirModalVisitaTicket(nuevo.id);
+      }
+    } catch (err) {
+      if (fb) { fb.className = 'agenda-feedback visible err'; fb.textContent = '❌ Error de red: ' + err.message; }
+    }
+  }
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       cerrarModalNuevaReunion();
       cerrarModalDetalleReunion();
       cerrarModalVisitaTicket();
       cerrarModalDetalleTicket();
+      cerrarModalNuevoTicket();
     }
   });
 

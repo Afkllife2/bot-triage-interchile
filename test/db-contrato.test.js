@@ -745,4 +745,57 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(resMoveChoque.status).toBe(409);
     expect(resMoveChoque.codigo).toBe('HORARIO_OCUPADO');
   });
+
+  test('crearTicketManual crea folio nuevo sin fusionar casos, normaliza E.164 y cotiza D01 x 2 equipos', async () => {
+    expect((await db.crearTicketManual({ telefono: '56964361272' })).status).toBe(400);
+    expect((await db.crearTicketManual({ cliente_nombre: 'Hotel Sur', telefono: 'abc' })).status).toBe(400);
+
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [] }) // SELECT clientes vacío
+      .mockResolvedValueOnce({ rows: [{ id: 21 }] }) // INSERT clientes
+      .mockResolvedValueOnce({ rows: [{ id: 90 }] }) // INSERT casos_triage
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 90,
+          cliente_id: 21,
+          created_at: '2026-12-12T16:30:00.000Z',
+          updated_at: '2026-12-12T16:30:00.000Z',
+          nombre_completo: 'Hotel Apoquindo',
+          telefono: '56964361272',
+          sucursal_comuna: 'Las Condes',
+          motivo_principal: 'Mantención',
+          equipo_tipo: 'Split muro',
+          equipo_marca: 'Daikin',
+          cantidad_equipos: 2,
+          cotizacion_neto: 120000,
+          cotizacion_iva: 22800,
+          cotizacion_total: 142800,
+          prioridad_sugerida: 'Alta',
+          requiere_humano: false,
+          estado: 'en_proceso',
+        }],
+      }) // SELECT BASE_SELECT_TICKETS
+      .mockResolvedValueOnce({}); // COMMIT
+
+    const creado = await db.crearTicketManual({
+      cliente_nombre: 'Hotel Apoquindo',
+      telefono: '+56 9 6436 1272',
+      sucursal_comuna: 'Las Condes',
+      tipo_solicitud: 'Mantención',
+      equipo_tipo: 'Split muro',
+      equipo_marca: 'Daikin',
+      cantidad_equipos: 2,
+      prioridad: 'alta',
+    });
+    expect(creado.ok).toBe(true);
+    expect(creado.status).toBe(201);
+    expect(creado.data.id).toBe(90);
+    expect(creado.data.telefono).toBe('56964361272');
+    expect(creado.data.cotizacion_total).toBe(142800);
+    const insSql = mockQuery.mock.calls.map(c => String(c[0])).find(q => q.includes('INSERT INTO casos_triage'));
+    expect(insSql).toBeTruthy();
+    const selActivoSql = mockQuery.mock.calls.map(c => String(c[0])).find(q => q.includes('INTERVAL \'60 minutes\''));
+    expect(selActivoSql).toBeUndefined();
+  });
 });
