@@ -76,7 +76,9 @@ const TIPOS_EQUIPO_VALIDOS = new Set([
   'rooftop', 'compacto', 'uma', 'unidad manejadora', 'manejadora de aire',
   'chiller', 'chiller aire', 'chiller agua', 'chiller centrifugo',
   'dry cooler', 'torre de enfriamiento',
+  'extractor industrial', 'inyector industrial', 'extractor pequeno', 'inyector pequeno',
   'extractor', 'inyector', 'cortina de aire', 'recuperador de calor',
+  'uma compacta', 'uma industrial',
   'bomba recirculadora', 'bomba climatizacion', 'tablero electrico', 'control centralizado',
   'consola', 'split invertido',
 ]);

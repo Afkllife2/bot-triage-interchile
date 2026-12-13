@@ -79,7 +79,7 @@ jest.mock("@langchain/google-genai", () => {
     };
 });
 
-const { extraerFichaTriage, limpiarHistorial } = require("../src/brain");
+const { extraerFichaTriage, normalizarFichaPostExtraccion, limpiarHistorial } = require("../src/brain");
 
 describe("Unit Tests - Brain (Gemini Triage IA + LangChain Sprint 2)", () => {
     
@@ -127,5 +127,34 @@ describe("Unit Tests - Brain (Gemini Triage IA + LangChain Sprint 2)", () => {
         const res2 = await extraerFichaTriage("¿Aló? ¿Hay alguien?", tel);
         expect(res2.sintoma_observacion).toBe("Mensaje post-derivación");
         expect(res2.respuesta_cliente).toContain("+569 9440 2632");
+    });
+
+    test("Regresión agenda abierta y extractor industrial: no deriva ni silencia al preguntar días disponibles", () => {
+        const fichaCorregida = normalizarFichaPostExtraccion(
+            {
+                tipo_solicitud: "Mantención",
+                cliente_nombre: "Rodrigo Pérez",
+                sucursal_comuna: "Santiago Centro",
+                equipo_tipo: "Extractor",
+                equipo_capacidad: "",
+                equipo_marca: "Anwo",
+                sintoma_observacion: "Mantención preventiva de extractor industrial marca Anwo",
+                requiere_derivacion: true,
+                solicita_reunion: false,
+                consulta_disponibilidad_agenda: false,
+                reunion_fecha: "",
+                reunion_hora: "",
+                reunion_modalidad: "No especificada",
+                respuesta_cliente: "Perfecto Rodrigo, Benjamín Yáñez se pondrá en contacto contigo muy pronto.",
+            },
+            "ya, agendemos una visita tecnica, que dias tienes disponible?"
+        );
+
+        expect(fichaCorregida.equipo_tipo).toBe("Extractor industrial");
+        expect(fichaCorregida.requiere_derivacion).toBe(false);
+        expect(fichaCorregida.solicita_reunion).toBe(true);
+        expect(fichaCorregida.consulta_disponibilidad_agenda).toBe(true);
+        expect(fichaCorregida.reunion_modalidad).toBe("Presencial");
+        expect(fichaCorregida.respuesta_cliente).not.toContain("se pondrá en contacto contigo");
     });
 });
