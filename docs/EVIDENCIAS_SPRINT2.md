@@ -121,8 +121,8 @@ Turno 4 -> Mensaje: "estamos con clientes en el local y hace calor, es urgente"
 **Casos de prueba:** CP-S2-05 a CP-S2-08, CP-S2-20, CP-S2-21  
 **Ramas GitHub Conjuntas:** `feat/HU-18-y-HU-21-arneses-kronos` y `feat/HU-16-y-TSK-02-manejo-errores-infraestructura`
 
-### 📸 Captura — Ejecución de Suite de Pruebas Automatizadas Jest (`npm test`):
-![Pruebas Unitarias Jest](evidencias_png/Evidencia_HU21_Jest_Tests_Arneses_Kronos.png)
+### 📸 Captura — Ejecución real Jest `test/arneses.test.js` (`15/15 PASS`):
+![Pruebas Unitarias Jest Arnés Kronos](defensa_evidencias/real_arneses_kronos_hu21.png)
 
 ```
 PASS test/interchile.test.js
