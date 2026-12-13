@@ -448,22 +448,8 @@ function enriquecerRespuestaConCotizacion(respuestaBase, ficha = {}, casoId = nu
     );
   }
 
-  const requiereEvaluacionTecnica =
-    motivo === 'Proyecto Comercial' ||
-    motivo === 'Instalación' ||
-    motivo === 'Cotización' ||
-    motivo === 'Arriendo' ||
-    subtipo === 'Reparación' ||
-    String(ficha.equipo_tipo || '').includes('dato por confirmar') ||
-    String(ficha.equipo_marca || '').includes('dato por confirmar') ||
-    /rooftop|compacto/i.test(String(ficha.equipo_tipo || ''));
-
-  if (requiereEvaluacionTecnica) {
-    return (
-      `${textoBase}\n\n` +
-      `📋 Valor sujeto a evaluación y visita técnica por ejecutivo comercial.` +
-      contacto
-    );
+  if (ficha.requiere_derivacion && contacto) {
+    return `${textoBase}\n${contacto}`;
   }
 
   return textoBase;

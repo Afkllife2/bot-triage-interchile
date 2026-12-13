@@ -259,7 +259,7 @@ describe('Pilar 2 — Tarifario oficial InterChile (D01-E02), Opción A y multi-
       },
       91
     );
-    expect(msgInstalacion).toContain('Valor sujeto a evaluación y visita técnica por ejecutivo comercial');
+    expect(msgInstalacion).not.toContain('Valor sujeto a evaluación');
     expect(msgInstalacion).not.toContain('Total estimado $');
 
     const pdfInstalacion = generarFichaCotizacionPDF({

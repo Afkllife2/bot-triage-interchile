@@ -241,10 +241,14 @@ function generarFichaCotizacionPDF(ticket = {}) {
   ops.push(textOp(310, 539, 'DIRECCIÓN REFERENCIAL', 'F2', 7.5, C_BRAND));
   ops.push(textOp(426, 539, clipText(direccion, 24), 'F1', 9, C_DARK));
 
+  const tecnicoAsignado = ticket.tecnico_asignado ? String(ticket.tecnico_asignado).trim() : '';
+  const etiquetaAtencion = tecnicoAsignado ? 'TÉCNICO A CARGO' : 'ATENCIÓN';
+  const valorAtencion = tecnicoAsignado || requiereHumano;
+
   ops.push(textOp(52, 519, 'VISITA PROGRAMADA', 'F2', 7.5, C_BRAND));
   ops.push(textOp(158, 519, clipText(fechaVisita, 28), 'F1', 9, C_DARK));
-  ops.push(textOp(310, 519, 'ATENCIÓN', 'F2', 7.5, C_BRAND));
-  ops.push(textOp(426, 519, clipText(requiereHumano, 26), 'F1', 9, C_DARK));
+  ops.push(textOp(310, 519, etiquetaAtencion, 'F2', 7.5, C_BRAND));
+  ops.push(textOp(426, 519, clipText(valorAtencion, 26), 'F1', 9, C_DARK));
 
   // 5. SECCION 02 — DIAGNÓSTICO DE TRIAGE Y VERIFICACIÓN KRONOS
   ops.push(textOp(42, 484, '02', 'F2', 11.5, C_BRAND));
@@ -279,9 +283,9 @@ function generarFichaCotizacionPDF(ticket = {}) {
 
     ops.push(rectOp(42, 244, 511, 116, C_AMBER_BG, C_AMBER_BD, 0.7));
     ops.push(rectOp(42, 338, 511, 22, C_AMBER_BD));
-    ops.push(textOp(54, 345, 'EVALUACIÓN TÉCNICA REQUERIDA ANTES DE COTIZAR', 'F2', 9, C_WHITE));
+    ops.push(textOp(54, 345, 'ATENCIÓN TÉCNICA ESPECIALIZADA REQUERIDA', 'F2', 9, C_WHITE));
 
-    ops.push(textOp(54, 314, 'Valor sujeto a evaluacion y visita tecnica por ejecutivo comercial', 'F2', 11, C_AMBER_TX));
+    ops.push(textOp(54, 314, 'Cotizacion tecnica coordinada directamente con equipo en terreno', 'F2', 11, C_AMBER_TX));
     ops.push(
       textOp(
         54,

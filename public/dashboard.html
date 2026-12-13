@@ -704,7 +704,34 @@
     #loading { display: none; }
     #loading.visible { display: block; }
 
-    /* Agenda Semanal Benjamín (Calendario visual Lun-Vie + Modal limpio) */
+    /* Agenda Semanal Benjamín (Calendario visual Lun-Dom + Modal limpio) */
+    .tech-assign-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-top: 5px;
+      flex-wrap: wrap;
+    }
+    .tech-select-inline {
+      font-family: inherit;
+      font-size: 0.71rem;
+      font-weight: 600;
+      color: var(--navy);
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 9999px;
+      padding: 0.16rem 0.52rem;
+      cursor: pointer;
+    }
+    .tech-select-inline.is-assigned {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+    .tech-select-inline:focus {
+      outline: 2px solid rgba(154, 15, 42, 0.2);
+      border-color: var(--brand);
+    }
     .agenda-topbar {
       display: flex;
       justify-content: space-between;
@@ -803,7 +830,7 @@
     }
     table.week-table {
       width: 100%;
-      min-width: 820px;
+      min-width: 980px;
       border-collapse: collapse;
       table-layout: fixed;
     }
@@ -824,6 +851,10 @@
       background: var(--brand-soft);
       color: var(--brand);
       border-bottom: 2px solid var(--brand);
+    }
+    table.week-table thead th.is-weekend:not(.is-today) {
+      background: #fefce8;
+      color: #854d0e;
     }
     table.week-table tbody td {
       padding: 0.28rem;
@@ -1446,7 +1477,7 @@
         <span class="stat-num">04</span>
       </div>
       <span class="stat-value" id="stat-reuniones">0</span>
-      <span class="stat-sub" id="stat-reuniones-sub">Ver calendario semanal Lun–Vie</span>
+      <span class="stat-sub" id="stat-reuniones-sub">Ver calendario semanal Lun–Dom</span>
     </div>
   </div>
 
@@ -1540,7 +1571,7 @@
     <div class="agenda-topbar">
       <div class="toolbar-left">
         <span class="section-title">Agenda Comercial de Benjamín Yáñez</span>
-        <span class="toolbar-sub">Reuniones comerciales Online o Presenciales (Lun–Vie · 09:00–12:00 / 14:00–18:00 hrs). Arrastra y suelta una cita sobre otro bloque libre para moverla de día u hora, o haz clic para gestionarla.</span>
+        <span class="toolbar-sub">Reuniones comerciales y emergencias Online o Presenciales (Lun–Dom · 09:00–12:00 / 14:00–18:00 hrs). Arrastra y suelta una cita sobre otro bloque libre para moverla de día u hora, o haz clic para gestionarla.</span>
       </div>
       <div class="agenda-controls-right">
         <div class="modalidad-filter-wrap">
@@ -1562,17 +1593,17 @@
       <div id="agenda-otras-chips" class="other-weeks-chips"></div>
     </div>
 
-    <!-- Calendario Semanal Visual (Lun - Vie) -->
+    <!-- Calendario Semanal Visual (Lun - Dom) -->
     <div class="week-calendar-card" id="agenda-semana-card">
       <div class="week-nav-bar">
         <div class="week-nav-group">
           <button type="button" class="btn-secondary btn-row" onclick="navegarSemana(-7)">‹ Semana ant.</button>
-          <span id="agenda-semana-rango" class="week-range-label">Semana Lun–Vie</span>
+          <span id="agenda-semana-rango" class="week-range-label">Semana Lun–Dom</span>
           <button type="button" class="btn-secondary btn-row" onclick="navegarSemana(7)">Semana sig. ›</button>
           <button type="button" class="btn-secondary btn-row" onclick="navegarSemana(0)">Ir a hoy</button>
         </div>
         <div class="week-meta-group">
-          <span id="agenda-semana-resumen" class="badge badge-normal">0 / 45 libres</span>
+          <span id="agenda-semana-resumen" class="badge badge-normal">0 / 63 libres</span>
           <span id="reunion-total-pill" class="badge badge-derivado">0 activas</span>
         </div>
       </div>
@@ -1622,7 +1653,7 @@
 
       <div class="agenda-form-row">
         <div class="agenda-field">
-          <label for="reunion-fecha">Fecha (Lun–Vie)</label>
+          <label for="reunion-fecha">Fecha (Lun–Dom)</label>
           <input type="date" id="reunion-fecha" class="agenda-input" onchange="onCambioFechaModal()" />
         </div>
         <div class="agenda-field">
@@ -1784,9 +1815,25 @@
         </div>
       </div>
 
-      <div class="agenda-field">
-        <label for="tk-sintoma">Detalle / Síntoma u observación</label>
-        <input type="text" id="tk-sintoma" class="agenda-input" placeholder="Ej: Llamada comercial solicitando mantención semestral" />
+      <div class="agenda-form-row">
+        <div class="agenda-field">
+          <label for="tk-sintoma">Detalle / Síntoma u observación</label>
+          <input type="text" id="tk-sintoma" class="agenda-input" placeholder="Ej: Llamada comercial solicitando mantención semestral" />
+        </div>
+        <div class="agenda-field">
+          <label for="tk-tecnico">Técnico asignado (opcional)</label>
+          <select id="tk-tecnico" class="agenda-input">
+            <option value="">— Sin asignar —</option>
+            <optgroup label="Santiago">
+              <option value="Diego Osorio">Diego Osorio (Santiago)</option>
+              <option value="Esteban Pérez">Esteban Pérez (Santiago)</option>
+            </optgroup>
+            <optgroup label="Temuco">
+              <option value="Miguel Quesada">Miguel Quesada (Temuco)</option>
+              <option value="Carlos Cayunao">Carlos Cayunao (Temuco)</option>
+            </optgroup>
+          </select>
+        </div>
       </div>
 
       <div id="tk-nuevo-feedback" class="agenda-feedback" role="alert"></div>
@@ -1815,7 +1862,7 @@
 
       <div class="agenda-form-row">
         <div class="agenda-field">
-          <label for="visita-fecha">Fecha visita (Lun–Vie)</label>
+          <label for="visita-fecha">Fecha visita (Lun–Dom)</label>
           <input type="date" id="visita-fecha" class="agenda-input" onchange="actualizarDisponibilidadVisitaModal()" />
         </div>
         <div class="agenda-field">
@@ -2192,6 +2239,29 @@
     });
   }
 
+  const TECNICOS_INTERCHILE = [
+    { nombre: 'Diego Osorio', zona: 'Santiago' },
+    { nombre: 'Esteban Pérez', zona: 'Santiago' },
+    { nombre: 'Miguel Quesada', zona: 'Temuco' },
+    { nombre: 'Carlos Cayunao', zona: 'Temuco' },
+  ];
+
+  function zonaTecnicoUI(nombre) {
+    const found = TECNICOS_INTERCHILE.find(tc => tc.nombre.toLowerCase() === String(nombre || '').trim().toLowerCase());
+    return found ? found.zona : '';
+  }
+
+  function opcionesTecnicoHTML(actual = '') {
+    const val = String(actual || '').trim();
+    const santiagoOpts = TECNICOS_INTERCHILE.filter(tc => tc.zona === 'Santiago')
+      .map(tc => `<option value="${esc(tc.nombre)}"${val === tc.nombre ? ' selected' : ''}>${esc(tc.nombre)} (Santiago)</option>`).join('');
+    const temucoOpts = TECNICOS_INTERCHILE.filter(tc => tc.zona === 'Temuco')
+      .map(tc => `<option value="${esc(tc.nombre)}"${val === tc.nombre ? ' selected' : ''}>${esc(tc.nombre)} (Temuco)</option>`).join('');
+    const esConocido = !val || TECNICOS_INTERCHILE.some(tc => tc.nombre === val);
+    const customOpt = !esConocido ? `<option value="${esc(val)}" selected>${esc(val)}</option>` : '';
+    return `<option value="">👷 Sin asignar técnico</option><optgroup label="Santiago">${santiagoOpts}</optgroup><optgroup label="Temuco">${temucoOpts}</optgroup>${customOpt}`;
+  }
+
   function filtrar(tipo, btn) {
     filtroActual = tipo;
     document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
@@ -2265,6 +2335,8 @@
           t.equipo_marca,
           t.sintoma_observacion,
           t.prioridad_sugerida,
+          t.tecnico_asignado,
+          zonaTecnicoUI(t.tecnico_asignado),
           (t.prioridad_sugerida || '').toLowerCase().includes('alta') ? 'urgente' : '',
           (t.requiere_humano || typeof t.cotizacion_total !== 'number') ? 'evaluar por evaluar' : '',
         ].filter(Boolean).join(' ').toLowerCase();
@@ -2335,6 +2407,51 @@
       mostrarToast(msgMapa[nuevoEstado] || `✅ Ticket #${id} actualizado a "${nuevoEstado}".`, 'ok');
     } catch (e) {
       mostrarToast('❌ Error de red al actualizar ticket: ' + e.message, 'err');
+    }
+  }
+
+  async function asignarTecnicoTicket(id, tecnicoNombre, _autoRetry = false, desdeModal = false) {
+    const t = todosLosTickets.find(item => Number(item.id) === Number(id));
+    if (!t) return;
+    const expectedAt = t.updated_at || '';
+    const tecnicoClean = String(tecnicoNombre || '').trim();
+    if (String(t.tecnico_asignado || '') === tecnicoClean && !_autoRetry) return;
+
+    try {
+      const res = await fetch(`/api/tickets/${id}`, {
+        method: 'PATCH',
+        headers: headersAutenticados(),
+        body: JSON.stringify({
+          tecnico_asignado: tecnicoClean,
+          expected_updated_at: expectedAt,
+        }),
+      });
+      const json = await res.json();
+      if (res.status === 409) {
+        if (!_autoRetry && json.current && json.current.updated_at) {
+          todosLosTickets = todosLosTickets.map(item => (item.id === id ? json.current : item));
+          return asignarTecnicoTicket(id, tecnicoClean, true, desdeModal);
+        }
+        mostrarToast(`⚠️ Conflicto en Ticket #${id}. Bandeja sincronizada.`, 'warn');
+        await cargarTodo();
+        return;
+      }
+      if (!res.ok || !json.ok) {
+        mostrarToast(`❌ Error al asignar técnico (#${id}): ${json.error || 'No se pudo actualizar'}`, 'err');
+        return;
+      }
+      todosLosTickets = todosLosTickets.map(item => (item.id === id ? json.data : item));
+      aplicarFiltroActual();
+      if (desdeModal) abrirModalDetalleTicket(id);
+      const zona = zonaTecnicoUI(tecnicoClean);
+      mostrarToast(
+        tecnicoClean
+          ? `👷 Técnico asignado al Ticket #${id}: ${tecnicoClean}${zona ? ` (${zona})` : ''}.`
+          : `👷 Técnico desasignado del Ticket #${id}.`,
+        'ok'
+      );
+    } catch (e) {
+      mostrarToast('❌ Error de red al asignar técnico: ' + e.message, 'err');
     }
   }
 
@@ -2469,6 +2586,9 @@
           </div>
           ${sintoma ? `<div class="ticket-subline">${sintoma}</div>` : ''}
           <div class="ticket-cat-row">${categoriaTicketHTML(t)}</div>
+          <div class="tech-assign-bar" onclick="event.stopPropagation()">
+            <select class="tech-select-inline${t.tecnico_asignado ? ' is-assigned' : ''}" aria-label="Técnico asignado ticket ${idNum}" onchange="asignarTecnicoTicket(${idNum}, this.value)">${opcionesTecnicoHTML(t.tecnico_asignado || '')}</select>
+          </div>
           ${(() => {
             if (!fechaVisitaLegible) return '';
             const rVin = todasLasReuniones.find(rv => Number(rv.caso_id) === idNum && rv.estado !== 'cancelada');
@@ -2523,6 +2643,7 @@
       <div><strong>Categorías:</strong> <span class="ticket-cat-row" style="display:inline-flex;margin-top:0">${categoriaTicketHTML(t)}</span></div>
       <div><strong>Equipo / Servicio:</strong> ${esc(equipoTxt)}</div>
       <div><strong>Detalle / Síntoma:</strong> ${esc(t.sintoma_observacion || 'Sin detalle adicional')}</div>
+      <div><strong>Técnico a cargo:</strong> <select id="det-ticket-tecnico" class="tech-select-inline${t.tecnico_asignado ? ' is-assigned' : ''}" onchange="asignarTecnicoTicket(${Number(t.id)}, this.value, false, true)">${opcionesTecnicoHTML(t.tecnico_asignado || '')}</select></div>
       <div><strong>Estimación referencial:</strong> ${typeof t.cotizacion_total === 'number' ? `<strong>${formatearCLP(t.cotizacion_total)}</strong> (Neto + IVA 19%)` : 'Por evaluar / cotizar según visita'}</div>
       <div><strong>Ingresado:</strong> ${esc(fechaTxt)}</div>
       ${(() => {
@@ -2587,7 +2708,7 @@
   const BLOQUES_POR_DEFECTO = ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
   const BLOQUES_MANANA = ['09:00', '10:00', '11:00', '12:00'];
   const BLOQUES_TARDE = ['14:00', '15:00', '16:00', '17:00', '18:00'];
-  const DIAS_SEMANA_NOMBRES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
+  const DIAS_SEMANA_NOMBRES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
   let horaSeleccionadaReunion = '';
@@ -3079,15 +3200,6 @@
     const fb = document.getElementById('visita-feedback');
     if (!cont || !fecha) return;
 
-    if (esFinDeSemanaUI(fecha)) {
-      if (fb) {
-        fb.className = 'agenda-feedback visible err';
-        fb.textContent = `⚠️ El ${fecha} es fin de semana. Benjamín atiende de lunes a viernes (09:00–12:00 / 14:00–18:00).`;
-      }
-      cont.innerHTML = '';
-      if (dispBadge) { dispBadge.textContent = '0 / 9 libres'; dispBadge.className = 'badge badge-alta'; }
-      return;
-    }
     if (fb && fb.classList.contains('err')) fb.className = 'agenda-feedback';
 
     // Consultar disponibilidad real en tiempo real (expandida por duración de citas existentes)
@@ -3147,10 +3259,10 @@
     const direccion = (document.getElementById('visita-direccion')?.value || '').trim();
     const fb = document.getElementById('visita-feedback');
 
-    if (!fecha || esFinDeSemanaUI(fecha) || !horaSeleccionadaVisita) {
+    if (!fecha || !horaSeleccionadaVisita) {
       if (fb) {
         fb.className = 'agenda-feedback visible err';
-        fb.textContent = '⚠️ Selecciona un día hábil (Lun–Vie) y un bloque horario libre donde quepa la duración elegida.';
+        fb.textContent = '⚠️ Selecciona fecha (Lun–Dom) y un bloque horario libre donde quepa la duración elegida.';
       }
       return;
     }
@@ -3264,8 +3376,8 @@
       semanaInicioIso = mondayOfWeekISO(proximoDiaHabilUI(hoyUI));
     }
 
-    const dias = [0, 1, 2, 3, 4].map(off => addDaysISO(semanaInicioIso, off));
-    const finSemana = dias[4];
+    const dias = [0, 1, 2, 3, 4, 5, 6].map(off => addDaysISO(semanaInicioIso, off));
+    const finSemana = dias[6];
     if (rangoEl) {
       rangoEl.textContent = `Semana ${formatDiaCorto(semanaInicioIso)} – ${formatDiaCorto(finSemana)}`;
     }
@@ -3327,7 +3439,7 @@
         .filter(r => r.estado !== 'cancelada' && r.fecha_reunion >= hoyUI)
         .sort((a, b) => `${a.fecha_reunion} ${a.hora_reunion}`.localeCompare(`${b.fecha_reunion} ${b.hora_reunion}`))[0];
       const baseSemanaActiva = mondayOfWeekISO(proximoDiaHabilUI(hoyUI));
-      const diasActivos = [0, 1, 2, 3, 4].map(off => addDaysISO(baseSemanaActiva, off));
+      const diasActivos = [0, 1, 2, 3, 4, 5, 6].map(off => addDaysISO(baseSemanaActiva, off));
       let libresAct = 0;
       let totalAct = 0;
       diasActivos.forEach(f => {
@@ -3413,17 +3525,18 @@
 
     const thDias = dias.map((f, idx) => {
       const esHoy = f === hoyUI;
-      return `<th class="${esHoy ? 'is-today' : ''}">${DIAS_SEMANA_NOMBRES[idx]} ${formatDiaCorto(f)}${esHoy ? ' · Hoy' : ''}</th>`;
+      const esFinSem = esFinDeSemanaUI(f);
+      return `<th class="${esHoy ? 'is-today' : ''}${esFinSem ? ' is-weekend' : ''}">${DIAS_SEMANA_NOMBRES[idx]} ${formatDiaCorto(f)}${esHoy ? ' · Hoy' : ''}</th>`;
     }).join('');
 
     gridEl.innerHTML = `
-      <table class="week-table" aria-label="Calendario semanal Lun-Vie">
+      <table class="week-table" aria-label="Calendario semanal Lun-Dom">
         <thead>
           <tr><th>Hora</th>${thDias}</tr>
         </thead>
         <tbody>
           ${renderFilaBloques(BLOQUES_MANANA)}
-          <tr class="lunch-row"><td colspan="6">🍽️ 13:00 – 14:00 hrs · Bloque Colación (sin atención)</td></tr>
+          <tr class="lunch-row"><td colspan="8">🍽️ 13:00 – 14:00 hrs · Bloque Colación (sin atención)</td></tr>
           ${renderFilaBloques(BLOQUES_TARDE)}
         </tbody>
       </table>
@@ -3529,12 +3642,9 @@
   }
 
   function proximoDiaHabilUI(fechaIso) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fechaIso || '').trim());
-    const d = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : new Date();
-    while (d.getUTCDay() === 0 || d.getUTCDay() === 6) {
-      d.setUTCDate(d.getUTCDate() + 1);
-    }
-    return d.toISOString().slice(0, 10);
+    const hoyUI = fechaHoyChileUI();
+    const norm = /^\d{4}-\d{2}-\d{2}$/.test(String(fechaIso || '').trim()) ? String(fechaIso).trim() : hoyUI;
+    return norm >= hoyUI ? norm : hoyUI;
   }
 
   async function cargarReuniones() {
@@ -3549,16 +3659,8 @@
     const fecha = fechaInput ? fechaInput.value : proximoDiaHabilUI(hoyUI);
     const incluirCanceladas = Boolean(document.getElementById('reunion-incluir-canceladas')?.checked);
 
-    if (esFinDeSemanaUI(fecha)) {
-      const prox = proximoDiaHabilUI(fecha);
-      mostrarFeedbackAgenda(
-        `⚠️ El ${fecha} es fin de semana. Benjamín atiende de lunes a viernes (09:00–12:00 y 14:00–18:00 hrs). Próximo día hábil: ${prox}.`,
-        'err'
-      );
-    } else {
-      const fb = document.getElementById('agenda-feedback');
-      if (fb && fb.classList.contains('err')) fb.className = 'agenda-feedback';
-    }
+    const fb = document.getElementById('agenda-feedback');
+    if (fb && fb.classList.contains('err')) fb.className = 'agenda-feedback';
 
     try {
       const qs = new URLSearchParams({
@@ -3576,11 +3678,8 @@
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || 'Error cargando reuniones');
       sesionAgendaAutenticada = true;
-      const dispRender = esFinDeSemanaUI(fecha)
-        ? { fecha, bloques_totales: BLOQUES_POR_DEFECTO, ocupados: [...BLOQUES_POR_DEFECTO], disponibles: [] }
-        : json.disponibilidad;
       renderizarTablaReuniones(json.data || []);
-      renderizarBloquesHorario(dispRender);
+      renderizarBloquesHorario(json.disponibilidad);
       renderizarCalendarioSemanal();
     } catch (err) {
       renderizarBloquesHorario(null);
@@ -3598,12 +3697,8 @@
     const prefijoTel = document.getElementById('reunion-pais-codigo')?.value || '56';
     const motivo = (document.getElementById('reunion-motivo')?.value || '').trim();
 
-    if (esFinDeSemanaUI(fecha)) {
-      mostrarFeedbackAgenda('⚠️ Selecciona un día hábil de lunes a viernes para reservar con Benjamín.', 'err');
-      return;
-    }
     if (!fecha || !horaSeleccionadaReunion) {
-      mostrarFeedbackAgenda('Selecciona fecha hábil y un bloque horario disponible antes de reservar.', 'err');
+      mostrarFeedbackAgenda('Selecciona fecha (Lun–Dom) y un bloque horario disponible antes de reservar.', 'err');
       return;
     }
     if (!cliente_nombre) {
@@ -3809,11 +3904,6 @@
     const fecha = (fechaInput.value || '').trim();
     const r = todasLasReuniones.find(item => Number(item.id) === Number(idNum));
     const dur = Math.max(1, Number(durInput?.value || r?.duracion_bloques || 1));
-    if (esFinDeSemanaUI(fecha)) {
-      sel.innerHTML = `<option value="">Fin de semana</option>`;
-      if (hint) hint.textContent = '⚠️ Benjamín atiende de lunes a viernes. Selecciona un día hábil.';
-      return;
-    }
     const ocupadosOtros = ocupadosExpandidosPorDia(fecha, idNum);
     const libres = BLOQUES_POR_DEFECTO.filter(h => bloqueCabeParaDuracion(h, dur, ocupadosOtros).ok);
     if (!libres.length) {
@@ -3835,7 +3925,7 @@
     const hora = (document.getElementById('det-move-hora')?.value || '').trim();
     const dur = Math.max(1, Number(document.getElementById('det-move-duracion')?.value) || 1);
     if (!fecha || !hora) {
-      mostrarToast('⚠️ Elige un día hábil y un horario disponible donde quepa esa duración.', 'err');
+      mostrarToast('⚠️ Elige fecha y horario disponible donde quepa esa duración.', 'err');
       return;
     }
     await reprogramarReunion(idNum, fecha, hora, dur);
@@ -3847,10 +3937,6 @@
     const durFinal = nuevaDuracion ? Math.max(1, Number(nuevaDuracion) || 1) : durActual;
     if (actual && actual.fecha_reunion === nuevaFecha && actual.hora_reunion === nuevaHora && durActual === durFinal) {
       mostrarToast(`ℹ️ La cita #R-${idNum} ya está en ${formatDiaCorto(nuevaFecha)} ${formatRangoHoraCorto(nuevaHora, durFinal)}.`, 'ok');
-      return;
-    }
-    if (esFinDeSemanaUI(nuevaFecha)) {
-      mostrarToast('⚠️ Solo puedes mover citas a días hábiles (Lun–Vie).', 'err');
       return;
     }
     try {
@@ -3970,6 +4056,7 @@
     const equipo_tipo = document.getElementById('tk-equipo')?.value || '';
     const equipo_marca = (document.getElementById('tk-marca')?.value || '').trim();
     const sintoma_observacion = (document.getElementById('tk-sintoma')?.value || '').trim();
+    const tecnico_asignado = (document.getElementById('tk-tecnico')?.value || '').trim();
     const fb = document.getElementById('tk-nuevo-feedback');
 
     if (!cliente_nombre) {
@@ -4004,6 +4091,7 @@
           equipo_tipo,
           equipo_marca,
           sintoma_observacion: sintoma_observacion || `${tipo_solicitud} ingresada desde llamado/panel`,
+          tecnico_asignado,
         }),
       });
       const json = await res.json();
@@ -4023,6 +4111,7 @@
       document.getElementById('tk-prioridad').value = 'Normal';
       document.getElementById('tk-equipo').value = 'Split muro';
       document.getElementById('tk-cantidad').value = '1';
+      if (document.getElementById('tk-tecnico')) document.getElementById('tk-tecnico').value = '';
       actualizarPreviewTelefono('tk');
       actualizarPreviewCotizacionTicket();
 
