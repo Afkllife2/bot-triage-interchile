@@ -650,6 +650,27 @@ app.patch('/api/reuniones/:id', requireTriageAuth, async (req, res) => {
 });
 
 /**
+ * 7E. DELETE /api/reuniones/:id
+ * Elimina definitivamente una reunión cancelada o completada histórica.
+ */
+app.delete('/api/reuniones/:id', requireTriageAuth, async (req, res) => {
+  try {
+    const resultado = await db.eliminarReunion(req.params.id);
+    if (!resultado.ok) {
+      return res.status(resultado.status || 400).json({
+        ok: false,
+        error: resultado.message,
+        ...(resultado.codigo ? { codigo: resultado.codigo } : {}),
+      });
+    }
+    return res.status(200).json({ ok: true, data: resultado.data });
+  } catch (error) {
+    console.error('❌ Error en DELETE /api/reuniones/:id:', error.message);
+    return res.status(500).json({ ok: false, error: 'Error al eliminar la reunión' });
+  }
+});
+
+/**
  * 8. GET /dashboard
  * Sirve el Panel de Control web para demostración académica (exige token en memoria del operador, sin token embebido).
  */

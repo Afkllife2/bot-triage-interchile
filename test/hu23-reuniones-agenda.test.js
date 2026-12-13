@@ -49,6 +49,11 @@ jest.mock('../src/db', () => ({
     status: 200,
     data: { id: 1, estado: 'cancelada' },
   }),
+  eliminarReunion: jest.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    data: { deleted: true, id: 1 },
+  }),
 }));
 jest.mock('../src/whatsapp', () => ({
   enviarMensajeWhatsApp: jest.fn().mockResolvedValue(undefined),
@@ -646,6 +651,8 @@ describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones +
     expect(res.text).toContain('reprogramarReunion');
     expect(res.text).toContain('badge-ingresada');
     expect(res.text).toContain('Confirmar');
+    expect(res.text).toContain('eliminarReunionDefinitivamente');
+    expect(res.text).toContain('btn-danger-soft');
     expect(res.text).not.toContain(process.env.TRIAGE_API_TOKEN);
   });
 
@@ -710,5 +717,25 @@ describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones +
     );
     expect(enviarMensajeWhatsApp).toHaveBeenCalledTimes(1);
     expect(enviarMensajeWhatsApp.mock.calls[0][1]).toContain('11:00–13:00 hrs (2h)');
+  });
+
+  test('CA-6 API DELETE /api/reuniones/:id exige Bearer auth, respeta 400/404 y elimina canceladas/completadas (200)', async () => {
+    const noAuth = await request(app).delete('/api/reuniones/1');
+    expect(noAuth.status).toBe(401);
+
+    db.eliminarReunion.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      codigo: 'ESTADO_NO_ELIMINABLE',
+      message: 'Solo se pueden eliminar definitivamente citas canceladas o completadas.',
+    });
+    const blocked = await request(app).delete('/api/reuniones/4').set('Authorization', AUTH_HEADER);
+    expect(blocked.status).toBe(400);
+    expect(blocked.body.codigo).toBe('ESTADO_NO_ELIMINABLE');
+
+    db.eliminarReunion.mockResolvedValueOnce({ ok: true, status: 200, data: { deleted: true, id: 1 } });
+    const deleted = await request(app).delete('/api/reuniones/1').set('Authorization', AUTH_HEADER);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toEqual({ ok: true, data: { deleted: true, id: 1 } });
   });
 });

@@ -675,6 +675,18 @@
       border-color: #15803d;
       box-shadow: none;
     }
+    button.btn-danger-soft {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      box-shadow: none;
+    }
+    button.btn-danger-soft:hover {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #dc2626;
+      box-shadow: none;
+    }
     @keyframes calFlashPulse {
       0%, 100% { box-shadow: 0 0 0 0 rgba(166, 8, 60, 0); transform: scale(1); }
       30%, 70% { box-shadow: 0 0 0 4px rgba(166, 8, 60, 0.45); transform: scale(1.03); }
@@ -2921,6 +2933,8 @@
     }
     if (r.estado !== 'cancelada' && r.estado !== 'completada') {
       btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleReunion();cambiarEstadoReunion(${Number(r.id)}, 'cancelada')">Cancelar cita</button>`);
+    } else {
+      btns.push(`<button type="button" class="btn-danger-soft" onclick="eliminarReunionDefinitivamente(${Number(r.id)}, true)">🗑️ Eliminar</button>`);
     }
     btns.push(`<button type="button" class="btn-secondary" onclick="cerrarModalDetalleReunion()">Cerrar</button>`);
     actEl.innerHTML = btns.join('');
@@ -3329,9 +3343,9 @@
         : `${libresAct} / ${totalAct} bloques libres esta semana`;
     }
 
-    // Mostrar chips de reuniones activas fuera de la semana visible para que nada quede "oculto"
+    // Mostrar chips de reuniones vigentes fuera de la semana visible (oculta pasadas completadas del historial)
     const activasFuera = todasLasReuniones.filter(
-      r => r.estado !== 'cancelada' && (r.fecha_reunion < semanaInicioIso || r.fecha_reunion > finSemana)
+      r => r.estado !== 'cancelada' && !(r.estado === 'completada' && r.fecha_reunion < hoyUI) && (r.fecha_reunion < semanaInicioIso || r.fecha_reunion > finSemana)
     );
     if (otrasBar && otrasChips) {
       if (activasFuera.length > 0) {
@@ -3495,10 +3509,10 @@
               ? `<button type="button" class="btn-secondary btn-row" onclick="cambiarEstadoReunion(${idNum}, 'cancelada')">Cancelar</button>`
               : ''}
             ${r.estado === 'completada'
-              ? '<span style="font-size:0.71rem;font-weight:700;color:var(--green)">✔ Lista</span>'
+              ? `<span style="font-size:0.71rem;font-weight:700;color:var(--green)">✔ Lista</span> <button type="button" class="btn-danger-soft btn-row" onclick="eliminarReunionDefinitivamente(${idNum})" title="Eliminar definitivamente del historial">🗑️ Eliminar</button>`
               : ''}
             ${r.estado === 'cancelada'
-              ? '<span style="font-size:0.71rem;color:var(--text-muted)">Cancelada</span>'
+              ? `<span style="font-size:0.71rem;color:var(--text-muted)">Cancelada</span> <button type="button" class="btn-danger-soft btn-row" onclick="eliminarReunionDefinitivamente(${idNum})" title="Eliminar definitivamente del historial">🗑️ Eliminar</button>`
               : ''}
           </div>
         </td>
@@ -3682,6 +3696,27 @@
     }
   }
 
+  async function eliminarReunionDefinitivamente(id, desdeModal = false) {
+    const numId = Number(id);
+    if (!Number.isInteger(numId) || numId <= 0) return;
+    if (!window.confirm(`¿Eliminar definitivamente la cita #R-${numId} del historial? Esta acción no se puede deshacer.`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/reuniones/${numId}`, {
+        method: 'DELETE',
+        headers: headersAutenticados(),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || 'Error eliminando reunión');
+      if (desdeModal) cerrarModalDetalleReunion();
+      mostrarToast(`🗑️ Cita #R-${numId} eliminada definitivamente`, 'ok');
+      await Promise.all([cargarReuniones(), cargarTickets()]);
+    } catch (err) {
+      mostrarToast('❌ ' + err.message, 'err');
+    }
+  }
+
   let draggingReunionId = null;
   let justDraggedAt = 0;
 
@@ -3840,6 +3875,27 @@
       mostrarToast(`✅ ${etiqueta} actualizada a ${formatDiaCorto(nuevaFecha)} · ${horaDesc}`, 'ok');
       semanaInicioIso = mondayOfWeekISO(nuevaFecha);
       cerrarModalDetalleReunion();
+      await Promise.all([cargarReuniones(), cargarTickets()]);
+    } catch (err) {
+      mostrarToast('❌ ' + err.message, 'err');
+    }
+  }
+
+  async function eliminarReunionDefinitivamente(id, desdeModal = false) {
+    const numId = Number(id);
+    if (!Number.isInteger(numId) || numId <= 0) return;
+    if (!window.confirm(`¿Eliminar definitivamente la cita #R-${numId} del historial? Esta acción no se puede deshacer.`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/reuniones/${numId}`, {
+        method: 'DELETE',
+        headers: headersAutenticados(),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || 'Error eliminando reunión');
+      if (desdeModal) cerrarModalDetalleReunion();
+      mostrarToast(`🗑️ Cita #R-${numId} eliminada definitivamente`, 'ok');
       await Promise.all([cargarReuniones(), cargarTickets()]);
     } catch (err) {
       mostrarToast('❌ ' + err.message, 'err');
