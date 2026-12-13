@@ -107,7 +107,7 @@ Diseñar, desarrollar e implementar un **Sistema Autónomo Conversacional de Pre
 
 ### 5.2. Objetivos Específicos SMART (Vinculados a Causas y Plazos)
 
-Cada objetivo específico explicita el vínculo causal, el indicador verificable, la meta respecto a la muestra comparable *AS-IS* y el plazo de cumplimiento (**cierre de Sprint 3 y consolidación `v3.2.0-defensa`**):
+Cada objetivo específico explicita el vínculo causal, el indicador verificable, la meta respecto a la muestra comparable *AS-IS* y el plazo de cumplimiento (**cierre de Sprint 3 y consolidación `v3.3.2-final`**):
 
 - **OE-1 (Cobertura de Causas `CA-01` y `CA-02` · Plazo: Cierre Sprint 2 / Validación final Sprint 3):** Automatizar la recepción criptográfica 24/7 (`HMAC-SHA256`) y la entrevista multi-turno por WhatsApp para **reducir en $\ge 99\%$ (superando ampliamente el umbral $\ge 70\%$) el tiempo medio de primera respuesta** respecto al rango base manual (`4–12 h` fuera de turno y `15–40 min` de filtro), logrando latencia promedio **$< 4,0\text{ s}$ (`< 4000 ms`)** y **$\ge 95\%$ de completitud estructural** en solicitudes cotizables cerradas al término del Sprint 3.
 - **OE-2 (Mitigación de Riesgo Tecnológico `RT-01` · Plazo: Cierre Sprint 2 / Endurecido Sprint 3):** Implementar y validar un arnés determinista (`src/arneses.js` + adaptador `src/kronos.js`) que contraste cada entidad extraída por Gemini contra catálogo real, logrando interceptar y sanitizar a `[dato por confirmar]` el **$100\%$ de marcas, tipos de equipo o repuestos no verificados** antes de responder o persistir al cierre del Sprint 3.
@@ -219,7 +219,7 @@ A diferencia de evaluaciones simplificadas que solo reportan gasto mensual de nu
 
 | Tipo de Beneficio | Indicador / Fórmula | Resultado Declarado | Naturaleza del Dato |
 | --- | --- | --- | --- |
-| **Beneficio Técnico Medido** | Reducción de latencia en primera respuesta (`4–12 h` -> `~2,67 s`) + `0%` error de cálculo IVA + `0` topones de agenda (`409`). | **`~2,67 s`** promedio vivo, **`p95 = 169,06 ms`** API, **`100%`** exactitud tarifaria y arnés. | **Medido empíricamente** en Render y `jest` (`v3.2.0-defensa`). |
+| **Beneficio Técnico Medido** | Reducción de latencia en primera respuesta (`4–12 h` -> `~2,67 s`) + `0%` error de cálculo IVA + `0` topones de agenda (`409`). | **`~2,67 s`** promedio vivo, **`p95 = 169,06 ms`** API, **`100%`** exactitud tarifaria y arnés. | **Medido empíricamente** en Render y `jest` (`v3.3.2-final`). |
 | **Capacidad Operativa Liberada (Estimación Paramétrica)** | $\text{Capacidad} = \frac{300 \text{ solicitudes/mes} \times 8 \text{ min ahorrados}}{60} \times \$8.000\text{ CLP/h}$ *(supuesto ilustrativo de 8 min ahorrados/caso vs 15–40 min totales manuales y valor hora comercial de `$8.000 CLP/h`)*. | **`40 horas/mes` liberadas** = **`$320.000 CLP/mes` de capacidad comercial reasignable**. | **Estimación paramétrica bajo supuestos** *(representa capacidad horaria liberada del equipo para visitas y cierres, **no** reducción automática de planilla ni ahorro contable efectivo auditado)*. |
 
 ---
@@ -374,7 +374,7 @@ La matriz viva (Tabla 11) evolucionó a lo largo de los tres Sprints controlando
 
 *Tabla 11: Matriz consolidada de gestión de riesgos (R-01 a R-19), mitigación, contingencia y estado final.*
 
-| ID | Riesgo | Req. / OE | $P \times I$ | Estrategia de Mitigación / Contingencia Ejecutada | Estado Final (`v3.2.0-defensa`) |
+| ID | Riesgo | Req. / OE | $P \times I$ | Estrategia de Mitigación / Contingencia Ejecutada | Estado Final (`v3.3.2-final`) |
 | --- | --- | --- | :---: | --- | --- |
 | **R-01** | Bloqueo anti-spam Meta | `RF-01` · `OE-1` | 6 (Medio) | Respuesta exclusiva a mensajes entrantes dentro de ventana `24 h` (`free_customer_service`). | **Controlado (`0` bloqueos)** |
 | **R-02 / R-16** | Alucinación IA de marcas, repuestos o precios CLP | `RF-03/04` · `OE-2/3` | 6–9 (Alto) | Esquema `Zod` + arnés `src/arneses.js` (`[dato por confirmar]`) + `cotizador.js` puro (`null` Opción A). | **Cerrado (`100%` mitigado)** |
@@ -399,7 +399,7 @@ La matriz viva (Tabla 11) evolucionó a lo largo de los tres Sprints controlando
 
 ### 12.1. Cronograma y Hoja de Ruta Real (`97 SP`)
 
-La Figura 11 ilustra la evolución incremental homogénea de 2 semanas por Sprint desde agosto hasta la estabilización final `v3.2.0-defensa` de diciembre de 2026.
+La Figura 11 ilustra la evolución incremental homogénea de 2 semanas por Sprint desde agosto hasta la estabilización final `v3.3.2-final` de diciembre de 2026.
 
 ![Hoja de Ruta Incremental — 3 Sprints Homogéneos y Estabilización Final](diagramas_v32/diag_11_roadmap_sprints_v32.png)
 
@@ -414,7 +414,7 @@ La Figura 11 ilustra la evolución incremental homogénea de 2 semanas por Sprin
 
 # CAPÍTULO II · EJECUCIÓN ITERATIVA POR SPRINTS CON EVIDENCIA SINTETIZADA
 
-De acuerdo con la estructura metodológica evaluada, los tres Sprints se desarrollan con formato homogéneo de seis artefactos auditables (*Planificación, Diseño y ejecución, Pruebas y DoD, Review y liberación, Retrospectiva y cambio, Cierre*), incrementando progresivamente la profundidad técnica desde la base de recepción (Sprint 1) hasta el cierre productivo, concurrencia y aceptación empresarial (Sprint 3 y versión `v3.2.0-defensa`).
+De acuerdo con la estructura metodológica evaluada, los tres Sprints se desarrollan con formato homogéneo de seis artefactos auditables (*Planificación, Diseño y ejecución, Pruebas y DoD, Review y liberación, Retrospectiva y cambio, Cierre*), incrementando progresivamente la profundidad técnica desde la base de recepción (Sprint 1) hasta el cierre productivo, concurrencia y aceptación empresarial (Sprint 3 y versión `v3.3.2-final`).
 
 ---
 
@@ -423,7 +423,7 @@ De acuerdo con la estructura metodológica evaluada, los tres Sprints se desarro
 ### 1) Planificación (`Sprint 1`)
 - **Periodo y Cadencia:** `24 de agosto al 06 de septiembre de 2026` (**2 semanas**).
 - **Sprint Goal:** *"Construir la infraestructura base del sistema y desarrollar el MVP funcional del motor de Triage IA vía WhatsApp, logrando recepción validada, clasificación de motivo/prioridad, persistencia relacional en Supabase y respuesta automática al cliente."*
-- **Historias Identificadas, Criterios Verificables y Estimación:** Se comprometieron inicialmente **16 SP** (`AAI-5 [INT-HU-01]` 8 SP, `AAI-23 [INT-HU-03]` 5 SP, `AAI-58 [INT-HT-ADM]` 3 SP + `AAI-8 [INT-HU-04]` refinado junto a `AAI-33 [HU-NEW]` alcanzando **24 SP** totales). Cada HU incluyó criterios en formato BDD (*Dado / Cuando / Entonces*) cubriendo flujo normal e inválido (`docs/RUBRICA_SPRINT_1_EVIDENCIA.md`), con descomposición en subtareas SQL/Webhook y refinamiento de supuestos (texto entrante inicial, dependencias Meta Cloud API).
+- **Historias Identificadas, Criterios Verificables y Estimación:** Se comprometieron inicialmente **16 SP** (`AAI-5 [INT-HU-01]` 8 SP, `AAI-23 [INT-HU-03]` 5 SP, `AAI-58 [INT-HT-ADM]` 3 SP), integrando luego la persistencia y respuesta saliente (`AAI-8` + `AAI-33 [HU-NEW]`, `8 SP` combinados) para totalizar **24 SP** (`Tabla 10`). Cada HU incluyó criterios en formato BDD (*Dado / Cuando / Entonces*) cubriendo flujo normal e inválido (`docs/RUBRICA_SPRINT_1_EVIDENCIA.md`), con descomposición en subtareas SQL/Webhook y refinamiento de supuestos (texto entrante inicial, dependencias Meta Cloud API).
 
 ### 2) Diseño y Ejecución (`Sprint 1`)
 - **Secuencia de Recepción y Diagramas del Incremento:** Se elaboraron las primeras **5 vistas 4+1 (`docs/DISENO_4_MAS_1.md`)**, modelando el flujo secuencial de recepción (`Meta Cloud API -> Webhook /webhooks/meta -> Verificación HMAC-SHA256 -> Brain Gemini JSON -> Supabase PostgreSQL -> Outbound WhatsApp`), reflejado en la arquitectura evolutiva de la Figura 8 y el esquema base inicial `supabase/migrations/20260824000000_initial_schema.sql` (`clientes` + `casos_triage`).
@@ -464,9 +464,10 @@ Se aplicó la *DoD* de 5 condiciones (código operativo local/túnel, CA BDD cub
 ### 1) Planificación (`Sprint 2`)
 - **Periodo y Cadencia:** `24 de septiembre al 22 de octubre de 2026` (**2 semanas de desarrollo activo en Jira + receso y validación de cambio de alcance**, completando `39 SP` comprometidos).
 - **Sprint Goal:** *"Evolucionar el prototipo hacia diagnóstico dinámico multi-turno con memoria conversacional, menús interactivos Meta (7 líneas incl. Arriendo), arnés determinista anti-alucinación contra catálogo Kronos, derivación silenciosa a Benjamín, Dashboard Web operativo y servicio 24/7 en Render."*
-- **Historias y Refinamiento:** Se definieron 6 historias/tareas principales (`AAI-6`, `AAI-26`, `AAI-34`, `AAI-55`, `AAI-70`, `AAI-72`) con 3–4 criterios BDD verificables cada una (escenarios positivos, ambigüedad, marcas falsas, error/timeout de red) y **5 diagramas de flujo Mermaid/PNG dedicados** (`docs/diagramas_png/Diagrama_Flujo_HU*.png`).
+- **Historias y Refinamiento:** Se definieron 6 historias/tareas principales totalizando **`39 SP`** (`AAI-6` 8 SP, `AAI-26` 5 SP, `AAI-34` 5 SP, `AAI-55` 8 SP, `AAI-70` 5 SP y `AAI-72` 8 SP) con 3–4 criterios BDD verificables cada una (escenarios positivos, ambigüedad, marcas falsas, error/timeout de red) y **5 diagramas de flujo Mermaid/PNG dedicados** (`docs/diagramas_png/Diagrama_Flujo_HU*.png`).
 
 ### 2) Diseño y Ejecución (`Sprint 2`)
+- **Backlog Inicial vs. Final y Desviaciones:** Partiendo de `34 SP` base, tras el levantamiento comercial con Benjamín se incorporó la 7.ª línea (*Arriendo*) dentro de `AAI-70` (`5 SP`), cerrando con **`39 / 39 SP` comprometidos y logrados (`100%`)**.
 - **Arquitectura Modular v2 y Estados de Conversación:** Se refactorizó el sistema a arquitectura en capas (`ARQUITECTURA_V2.md`, `pg` Pool en `src/db.js` descartando ORM innecesario, `LangChain + Gemini 2.5 Flash + Zod` en `src/brain.js`). Se modelaron explícitamente:
   - **Estados y Memoria Conversacional (`HU-02`):** Retención de turnos por teléfono (`60 min` / hasta `10` mensajes), evitando repreguntas de nombre/comuna ya informadas y escalando prioridad si el cliente reporta urgencia clínica/local comercial.
   - **Derivación y Silenciamiento (`HU-06`):** Transición a `estado = 'derivado'`, bandera `requiere_humano = true`, entrega de contacto de Benjamín (`Benjamin@interchileclima.cl` / `+56 9 9440 2632`) y supresión de llamadas al LLM ante nuevos mensajes del número derivado.
