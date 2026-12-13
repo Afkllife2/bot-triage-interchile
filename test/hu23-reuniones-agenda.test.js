@@ -189,12 +189,12 @@ describe('[INT-HU-23] (AAI-102) — Pruebas Unitarias de src/agenda.js', () => {
     expect(sugs).toEqual(['09:00', '12:00', '14:00']);
   });
 
-  test('validarReglaHorarioBenjamin bloquea madrugadas (04:00), colación (13:00), fines de semana y fechas pasadas', () => {
+  test('validarReglaHorarioBenjamin permite Lunes a Domingo (incluye emergencias fin de semana) y bloquea madrugadas/colación/pasado', () => {
     expect(agenda.esDiaHabilReunion('2026-12-01')).toBe(true); // Martes
-    expect(agenda.esDiaHabilReunion('2026-11-28')).toBe(false); // Sábado
-    expect(agenda.esDiaHabilReunion('2026-11-29')).toBe(false); // Domingo
+    expect(agenda.esDiaHabilReunion('2026-11-28')).toBe(true); // Sábado
+    expect(agenda.esDiaHabilReunion('2026-11-29')).toBe(true); // Domingo
     expect(agenda.esDiaHabilReunion('no-es-fecha')).toBe(false);
-    expect(agenda.siguienteDiaHabil('2026-11-28')).toBe('2026-11-30');
+    expect(agenda.siguienteDiaHabil('2026-11-28')).toBe('2026-11-29');
     expect(agenda.validarReglaHorarioBenjamin({ fecha: 'invalida', hora: '10:00' }).codigo).toBe('FECHA_INVALIDA');
 
     const madrugada = agenda.validarReglaHorarioBenjamin({
@@ -220,9 +220,8 @@ describe('[INT-HU-23] (AAI-102) — Pruebas Unitarias de src/agenda.js', () => {
       hora: '10:00',
       hoy: '2026-11-24',
     });
-    expect(domingo.ok).toBe(false);
-    expect(domingo.codigo).toBe('DIA_INHABIL');
-    expect(domingo.proximo_dia_habil).toBe('2026-11-30');
+    expect(domingo.ok).toBe(true);
+    expect(domingo.bloques).toEqual(['10:00']);
 
     const pasada = agenda.validarReglaHorarioBenjamin({
       fecha: '2026-11-20',
@@ -308,12 +307,12 @@ describe('[INT-HU-23] (AAI-102) — Pruebas Unitarias de src/agenda.js', () => {
     expect(agenda.construirMensajeReunionWhatsApp('Base original', { status: 500 })).toBe('Base original');
   });
 
-  test('Consulta abierta de disponibilidad detecta intención, salta fines de semana y descuenta citas y horas pasadas', () => {
+  test('Consulta abierta de disponibilidad detecta intención, incluye fin de semana (Lun-Dom) y descuenta citas y horas pasadas', () => {
     expect(agenda.esConsultaDisponibilidadAgenda('ya, agendemos una visita tecnica, que dias tienes disponible?')).toBe(true);
     expect(agenda.esConsultaDisponibilidadAgenda('Quiero agendar el lunes a las 11:00')).toBe(false);
 
     const resumen = agenda.obtenerProximosDiasDisponibles({
-      desdeFecha: '2026-12-13', // Domingo -> parte el Lunes 2026-12-14
+      desdeFecha: '2026-12-13', // Domingo 16:40 -> incluye bloques restantes de hoy (17:00, 18:00) + Lunes 2026-12-14
       horaActual: '16:40',
       diasObjetivo: 2,
       reuniones: [
@@ -324,9 +323,10 @@ describe('[INT-HU-23] (AAI-102) — Pruebas Unitarias de src/agenda.js', () => {
     });
 
     expect(resumen.dias).toHaveLength(2);
-    expect(resumen.dias[0].fecha).toBe('2026-12-14');
-    expect(resumen.dias[0].disponibles).toEqual(['11:00', '12:00', '16:00', '17:00', '18:00']);
-    expect(resumen.dias[1].fecha).toBe('2026-12-15');
+    expect(resumen.dias[0].fecha).toBe('2026-12-13');
+    expect(resumen.dias[0].disponibles).toEqual(['17:00', '18:00']);
+    expect(resumen.dias[1].fecha).toBe('2026-12-14');
+    expect(resumen.dias[1].disponibles).toEqual(['11:00', '12:00', '16:00', '17:00', '18:00']);
 
     // Si hoy lunes ya son las 13:20, descarta bloques de la mañana de hoy
     const resumenMismoDia = agenda.obtenerProximosDiasDisponibles({
@@ -341,7 +341,8 @@ describe('[INT-HU-23] (AAI-102) — Pruebas Unitarias de src/agenda.js', () => {
       modalidad: 'Presencial',
       necesitaDireccionPresencial: true,
     });
-    expect(msgDisp).toContain('Disponibilidad real de Benjamín Yáñez');
+    expect(msgDisp).toContain('Disponibilidad real de Benjamín Yáñez (Lunes a Domingo)');
+    expect(msgDisp).toContain('2026-12-13');
     expect(msgDisp).toContain('2026-12-14');
     expect(msgDisp).toContain('11:00, 12:00, 16:00, 17:00, 18:00 hrs');
     expect(msgDisp).toContain('dirección exacta');
@@ -692,6 +693,12 @@ describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones +
     expect(res.text).toContain('Confirmar');
     expect(res.text).toContain('eliminarReunionDefinitivamente');
     expect(res.text).toContain('btn-danger-soft');
+    expect(res.text).toContain('Semana Lun–Dom');
+    expect(res.text).toContain('asignarTecnicoTicket');
+    expect(res.text).toContain('Diego Osorio');
+    expect(res.text).toContain('Esteban Pérez');
+    expect(res.text).toContain('Miguel Quesada');
+    expect(res.text).toContain('Carlos Cayunao');
     expect(res.text).not.toContain(process.env.TRIAGE_API_TOKEN);
   });
 
@@ -836,9 +843,11 @@ describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones +
       const textoWa = enviarMensajeWhatsApp.mock.calls[0][1];
       expect(textoWa).toContain('Folio #16 · V02');
       expect(textoWa).toContain('$142.800 CLP');
-      expect(textoWa).toContain('Disponibilidad real de Benjamín Yáñez');
+      expect(textoWa).toContain('Disponibilidad real de Benjamín Yáñez (Lunes a Domingo)');
+      expect(textoWa).toContain('2026-12-13): 17:00, 18:00 hrs');
       expect(textoWa).toContain('2026-12-14): 11:00, 12:00, 16:00, 17:00, 18:00 hrs');
       expect(textoWa).toContain('2026-12-15');
+      expect(textoWa).not.toContain('Valor sujeto a evaluación');
     } finally {
       jest.useRealTimers();
     }

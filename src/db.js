@@ -47,6 +47,12 @@ const pool = new Pool({
 });
 
 const ESTADOS_VALIDOS = new Set(['en_proceso', 'derivado', 'agendado', 'resuelto']);
+const TECNICOS_INTERCHILE = [
+  { nombre: 'Diego Osorio', zona: 'Santiago' },
+  { nombre: 'Esteban Pérez', zona: 'Santiago' },
+  { nombre: 'Miguel Quesada', zona: 'Temuco' },
+  { nombre: 'Carlos Cayunao', zona: 'Temuco' },
+];
 
 let schemaEnsured = false;
 let reunionesSchemaEnsured = false;
@@ -70,7 +76,8 @@ async function ensureSchema(client) {
       ADD COLUMN IF NOT EXISTS subtipo_mantencion TEXT NULL,
       ADD COLUMN IF NOT EXISTS cliente_nombre TEXT NULL,
       ADD COLUMN IF NOT EXISTS sucursal_comuna TEXT NULL,
-      ADD COLUMN IF NOT EXISTS sucursal_direccion TEXT NULL;
+      ADD COLUMN IF NOT EXISTS sucursal_direccion TEXT NULL,
+      ADD COLUMN IF NOT EXISTS tecnico_asignado TEXT NULL;
   `);
   schemaEnsured = true;
 }
@@ -191,6 +198,7 @@ function normalizarTicketRow(row) {
     ...(row.subtipo_mantencion && row.subtipo_mantencion !== 'No especificado'
       ? { subtipo_mantencion: row.subtipo_mantencion }
       : {}),
+    ...(row.tecnico_asignado ? { tecnico_asignado: row.tecnico_asignado } : {}),
   };
 }
 
@@ -510,6 +518,7 @@ async function crearTicketManual(payload = {}) {
   const sintoma = limpiarTextoCampo(payload.sintoma_observacion) || null;
   const comuna = limpiarTextoCampo(payload.sucursal_comuna) || null;
   const direccion = limpiarTextoCampo(payload.sucursal_direccion) || null;
+  const tecnicoAsignado = limpiarTextoCampo(payload.tecnico_asignado).slice(0, 120) || null;
   const prioRaw = limpiarTextoCampo(payload.prioridad || payload.prioridad_sugerida).toLowerCase();
   const prioridadFinal = prioRaw === 'alta' ? 'Alta' : prioRaw === 'baja' ? 'Baja' : 'Normal';
   const cantidadEquipos = normalizarCantidadEquipos(payload.cantidad_equipos);
@@ -569,8 +578,9 @@ async function crearTicketManual(payload = {}) {
         cliente_nombre,
         sucursal_comuna,
         sucursal_direccion,
+        tecnico_asignado,
         updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, NULL, FALSE, $7, 'en_proceso', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP)
+      ) VALUES ($1, $2, $3, $4, $5, $6, NULL, FALSE, $7, 'en_proceso', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, CURRENT_TIMESTAMP)
       RETURNING id`,
       [
         clientId,
@@ -590,6 +600,7 @@ async function crearTicketManual(payload = {}) {
         nombreRaw,
         comuna,
         direccion,
+        tecnicoAsignado,
       ]
     );
     const nuevoId = insertRes.rows[0].id;
@@ -636,7 +647,8 @@ const BASE_SELECT_TICKETS = `
     ct.catalogo_verificado,
     ct.cantidad_equipos,
     ct.equipo_capacidad,
-    ct.subtipo_mantencion
+    ct.subtipo_mantencion,
+    ct.tecnico_asignado
   FROM casos_triage ct
   LEFT JOIN clientes cl ON ct.cliente_id = cl.id
 `;
@@ -744,6 +756,7 @@ async function actualizarEstadoTicket(id, {
   fecha_visita,
   duracion_bloques,
   detalle_modalidad,
+  tecnico_asignado,
   validar_horario_benjamin = false,
   expected_updated_at,
 } = {}) {
@@ -760,14 +773,26 @@ async function actualizarEstadoTicket(id, {
     };
   }
   const durBloquesFinal = durBloquesNorm || 1;
-  const estadoNorm = typeof estado === 'string' ? estado.trim().toLowerCase() : '';
-  if (!estadoNorm || !ESTADOS_VALIDOS.has(estadoNorm)) {
+  const hayTecnicoUpdate = tecnico_asignado !== undefined;
+  const tecnicoValor = hayTecnicoUpdate
+    ? (limpiarTextoCampo(tecnico_asignado).slice(0, 120) || null)
+    : undefined;
+  const estadoRaw = typeof estado === 'string' ? estado.trim().toLowerCase() : '';
+  if (!estadoRaw && !hayTecnicoUpdate) {
     return {
       error: 'invalid_state',
       status: 400,
       message: 'Estado inválido. Valores permitidos: en_proceso, derivado, agendado, resuelto',
     };
   }
+  if (estadoRaw && !ESTADOS_VALIDOS.has(estadoRaw)) {
+    return {
+      error: 'invalid_state',
+      status: 400,
+      message: 'Estado inválido. Valores permitidos: en_proceso, derivado, agendado, resuelto',
+    };
+  }
+  const estadoNorm = estadoRaw;
 
   let fechaVisitaIso = null;
   if (estadoNorm === 'agendado') {
@@ -854,13 +879,37 @@ async function actualizarEstadoTicket(id, {
       };
     }
 
-    const nuevaFechaVisita = estadoNorm === 'agendado'
+    const estadoFinal = estadoNorm || currentTicket.estado;
+    const soloCambioTecnico =
+      hayTecnicoUpdate &&
+      (!estadoNorm ||
+        (estadoNorm === currentTicket.estado &&
+          (fecha_visita === undefined || fechaVisitaIso === currentTicket.fecha_visita)));
+
+    if (soloCambioTecnico) {
+      await client.query(
+        `UPDATE casos_triage
+         SET tecnico_asignado = $1,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2`,
+        [tecnicoValor, numId]
+      );
+      const updatedTechRes = await client.query(`${BASE_SELECT_TICKETS} WHERE ct.id = $1`, [numId]);
+      await client.query('COMMIT');
+      return {
+        ok: true,
+        status: 200,
+        data: normalizarTicketRow(updatedTechRes.rows[0]),
+      };
+    }
+
+    const nuevaFechaVisita = estadoFinal === 'agendado'
       ? fechaVisitaIso
       : (fecha_visita === null ? null : (fechaVisitaIso || currentTicket.fecha_visita));
 
     const visitaChile = nuevaFechaVisita ? timestampAFechaHoraChile(nuevaFechaVisita) : null;
     const debeSincronizarAgenda =
-      estadoNorm === 'agendado' ||
+      estadoFinal === 'agendado' ||
       currentTicket.estado === 'agendado' ||
       Boolean(currentTicket.fecha_visita);
 
@@ -903,14 +952,26 @@ async function actualizarEstadoTicket(id, {
       }
     }
 
-    await client.query(
-      `UPDATE casos_triage
-       SET estado = $1,
-           fecha_visita = $2,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $3`,
-      [estadoNorm, nuevaFechaVisita, numId]
-    );
+    if (hayTecnicoUpdate) {
+      await client.query(
+        `UPDATE casos_triage
+         SET estado = $1,
+             fecha_visita = $2,
+             tecnico_asignado = $3,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $4`,
+        [estadoFinal, nuevaFechaVisita, tecnicoValor, numId]
+      );
+    } else {
+      await client.query(
+        `UPDATE casos_triage
+         SET estado = $1,
+             fecha_visita = $2,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3`,
+        [estadoFinal, nuevaFechaVisita, numId]
+      );
+    }
 
     if (debeSincronizarAgenda) {
       if (estadoNorm === 'agendado' && visitaChile) {
@@ -1718,4 +1779,5 @@ module.exports = {
   encodeCursor,
   decodeCursor,
   ESTADOS_VALIDOS,
+  TECNICOS_INTERCHILE,
 };

@@ -610,7 +610,32 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(resNoMovible.status).toBe(400);
     expect(resNoMovible.error).toBe('estado_no_movible');
 
-    // Caso 4: rechazo fin de semana (sábado) -> 400
+    // Caso 4: permite reprogramar a fin de semana (sábado) para emergencias -> 200 y rechaza colación (13:00) -> 400
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({
+        rows: [{ id: 6, caso_id: null, fecha_reunion: '2026-12-23', hora_reunion: '16:00', estado: 'confirmada' }],
+      })
+      .mockResolvedValueOnce({ rows: [] }) // ocupadas vacío
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 6, cliente_id: null, caso_id: null, cliente_nombre: 'Cliente Sabado', telefono: '56911111111',
+          fecha_reunion: '2026-12-26', hora_reunion: '10:00', duracion_bloques: 1,
+          modalidad: 'Presencial', detalle_modalidad: 'Mall', motivo: 'Emergencia',
+          origen: 'dashboard', estado: 'reagendada',
+          created_at: '2026-12-20T12:00:00.000Z', updated_at: '2026-12-20T12:00:00.000Z',
+        }],
+      })
+      .mockResolvedValueOnce({}); // COMMIT
+
+    const resSabado = await db.actualizarEstadoReunion(6, {
+      fecha_reunion: '2026-12-26',
+      hora_reunion: '10:00',
+    });
+    expect(resSabado.ok).toBe(true);
+    expect(resSabado.status).toBe(200);
+    expect(resSabado.data.fecha_reunion).toBe('2026-12-26');
+
     mockQuery
       .mockResolvedValueOnce({}) // BEGIN
       .mockResolvedValueOnce({
@@ -618,12 +643,12 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
       })
       .mockResolvedValueOnce({}); // ROLLBACK
 
-    const resFds = await db.actualizarEstadoReunion(6, {
+    const resColacion = await db.actualizarEstadoReunion(6, {
       fecha_reunion: '2026-12-26',
-      hora_reunion: '10:00',
+      hora_reunion: '13:00',
     });
-    expect(resFds.ok).toBe(false);
-    expect(resFds.status).toBe(400);
+    expect(resColacion.ok).toBe(false);
+    expect(resColacion.status).toBe(400);
   });
 
   test('Reservas y reprogramación multi-hora (duracion_bloques 2h/3h): colisión por rango (409), colación (400) y cambio de duración', async () => {
@@ -886,5 +911,61 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(okDel.ok).toBe(true);
     expect(okDel.status).toBe(200);
     expect(okDel.data).toEqual({ deleted: true, id: 1 });
+  });
+
+  test('actualizarEstadoTicket permite asignar tecnico_asignado (Temuco/Santiago) sin alterar estado ni reuniones', async () => {
+    expect(db.TECNICOS_INTERCHILE.map(t => t.nombre)).toEqual([
+      'Diego Osorio',
+      'Esteban Pérez',
+      'Miguel Quesada',
+      'Carlos Cayunao',
+    ]);
+
+    mockQuery.mockReset();
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 77,
+          created_at: '2026-12-13T18:00:00.000Z',
+          updated_at: '2026-12-13T18:00:00.000Z',
+          nombre_completo: 'Mall Portal Temuco',
+          telefono: '56911112222',
+          sucursal_comuna: 'Temuco',
+          motivo_principal: 'Falla Técnica',
+          prioridad_sugerida: 'Alta',
+          requiere_humano: true,
+          estado: 'derivado',
+        }],
+      }) // SELECT FOR UPDATE
+      .mockResolvedValueOnce({ rowCount: 1 }) // UPDATE tecnico_asignado
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 77,
+          created_at: '2026-12-13T18:00:00.000Z',
+          updated_at: '2026-12-13T18:05:00.000Z',
+          nombre_completo: 'Mall Portal Temuco',
+          telefono: '56911112222',
+          sucursal_comuna: 'Temuco',
+          motivo_principal: 'Falla Técnica',
+          prioridad_sugerida: 'Alta',
+          requiere_humano: true,
+          estado: 'derivado',
+          tecnico_asignado: 'Miguel Quesada',
+        }],
+      }) // SELECT BASE_SELECT_TICKETS
+      .mockResolvedValueOnce({}); // COMMIT
+
+    const res = await db.actualizarEstadoTicket(77, {
+      tecnico_asignado: 'Miguel Quesada',
+      expected_updated_at: '2026-12-13T18:00:00.000Z',
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.status).toBe(200);
+    expect(res.data.tecnico_asignado).toBe('Miguel Quesada');
+    expect(res.data.estado).toBe('derivado');
+    const updSql = mockQuery.mock.calls.map(c => String(c[0])).find(q => q.includes('SET tecnico_asignado'));
+    expect(updSql).toBeTruthy();
   });
 });

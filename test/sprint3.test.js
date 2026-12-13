@@ -254,11 +254,14 @@ describe('[INT-HU-05] (AAI-25) — Motor de Cotización Borrador y Ficha PDF', (
         motivo_principal: 'Proyecto Comercial',
         equipo_tipo: 'Chiller',
         equipo_marca: 'Trane',
+        tecnico_asignado: 'Miguel Quesada',
       })
     ).toString('latin1');
 
     expect(pdfProyecto).toContain('FICHA TECNICA DE LEVANTAMIENTO');
-    expect(pdfProyecto).toContain('Valor sujeto a evaluacion y visita tecnica por ejecutivo comercial');
+    expect(pdfProyecto).toContain('Cotizacion tecnica coordinada directamente con equipo en terreno');
+    expect(pdfProyecto).toContain('Miguel Quesada');
+    expect(pdfProyecto).not.toContain('Valor sujeto a evaluacion');
     expect(pdfProyecto).not.toContain('$450.000 CLP');
     expect(pdfProyecto).not.toContain('Subtotal Neto Estimado');
 
@@ -273,7 +276,8 @@ describe('[INT-HU-05] (AAI-25) — Motor de Cotización Borrador y Ficha PDF', (
     ).toString('latin1');
 
     expect(pdfPorConfirmar).toContain('FICHA TECNICA DE LEVANTAMIENTO');
-    expect(pdfPorConfirmar).toContain('Valor sujeto a evaluacion y visita tecnica por ejecutivo comercial');
+    expect(pdfPorConfirmar).toContain('Cotizacion tecnica coordinada directamente con equipo en terreno');
+    expect(pdfPorConfirmar).not.toContain('Valor sujeto a evaluacion');
   });
 
   test('CA-4 (Unitaria + Integración WhatsApp): inyecta valor referencial y contacto comercial al confirmar solicitud', async () => {
@@ -362,7 +366,7 @@ describe('[INT-HU-05] (AAI-25) — Motor de Cotización Borrador y Ficha PDF', (
 
     expect(resProy.status).toBe(200);
     const textoProy = enviarMensajeWhatsApp.mock.calls[0][1];
-    expect(textoProy).toContain('Valor sujeto a evaluación y visita técnica por ejecutivo comercial');
+    expect(textoProy).not.toContain('Valor sujeto a evaluación');
     expect(textoProy).toContain('Benjamin@interchileclima.cl');
     expect(textoProy).not.toContain('Total estimado $');
   });

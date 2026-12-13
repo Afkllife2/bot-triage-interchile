@@ -220,26 +220,20 @@ function validarDetalleModalidad({
 }
 
 /**
- * Determina si una fecha `YYYY-MM-DD` cae en día hábil laboral (lunes=1 a viernes=5).
+ * Determina si una fecha `YYYY-MM-DD` es válida para agendar (Lunes a Domingo, incluyendo emergencias).
  */
 function esDiaHabilReunion(fechaStr) {
-  const norm = normalizarFechaReunion(fechaStr);
-  if (!norm) return false;
-  const [y, m, d] = norm.split('-').map(Number);
-  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return dow >= 1 && dow <= 5;
+  return Boolean(normalizarFechaReunion(fechaStr));
 }
 
 /**
- * Retorna el próximo día hábil (`YYYY-MM-DD`) posterior a la fecha indicada.
+ * Retorna el día calendario siguiente (`YYYY-MM-DD`) posterior a la fecha indicada.
  */
 function siguienteDiaHabil(fechaStr) {
   const norm = normalizarFechaReunion(fechaStr) || fechaHoyChile();
   const [y, m, d] = norm.split('-').map(Number);
   const cursor = new Date(Date.UTC(y, m - 1, d));
-  do {
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  } while (cursor.getUTCDay() === 0 || cursor.getUTCDay() === 6);
+  cursor.setUTCDate(cursor.getUTCDate() + 1);
   return cursor.toISOString().slice(0, 10);
 }
 
@@ -319,7 +313,7 @@ function formatearRangoHorarioReunion(horaInicio, duracionBloques = 1) {
 
 /**
  * Valida reglas operativas reales de la agenda de Benjamín Yáñez:
- * - Solo días hábiles (lunes a viernes).
+ * - Disponible de lunes a domingo (incluye emergencias/visitas de fin de semana).
  * - Sin fechas pasadas respecto a `hoy` (zona Chile).
  * - Exclusivamente dentro de `BLOQUES_HORARIOS_BENJAMIN` y sin cruzar colación / cierre.
  */
@@ -348,28 +342,14 @@ function validarReglaHorarioBenjamin({ fecha, hora, duracion_bloques = 1, hoy = 
 
   const hoyRef = hoy ? normalizarFechaReunion(String(hoy)) : fechaHoyChile();
   if (hoyRef && fechaNorm < hoyRef) {
-    const proximo = esDiaHabilReunion(hoyRef) ? hoyRef : siguienteDiaHabil(hoyRef);
     return {
       ok: false,
       status: 400,
       error: 'fecha_pasada',
       codigo: 'FECHA_PASADA',
-      proximo_dia_habil: proximo,
+      proximo_dia_habil: hoyRef,
       sugerencias: ['09:00', '10:00', '11:00'],
-      message: `No es posible agendar reuniones en fechas pasadas (${fechaNorm}). Próximo día hábil disponible: ${proximo}.`,
-    };
-  }
-
-  if (!esDiaHabilReunion(fechaNorm)) {
-    const proximo = siguienteDiaHabil(fechaNorm);
-    return {
-      ok: false,
-      status: 400,
-      error: 'dia_inhabil',
-      codigo: 'DIA_INHABIL',
-      proximo_dia_habil: proximo,
-      sugerencias: ['09:00', '10:00', '11:00'],
-      message: `Benjamín Yáñez atiende reuniones exclusivamente de lunes a viernes (09:00–12:00 y 14:00–18:00 hrs). El ${fechaNorm} es fin de semana; próximo día hábil: ${proximo}.`,
+      message: `No es posible agendar reuniones en fechas pasadas (${fechaNorm}). Próxima fecha disponible: ${hoyRef}.`,
     };
   }
 
@@ -389,7 +369,7 @@ function validarReglaHorarioBenjamin({ fecha, hora, duracion_bloques = 1, hoy = 
       error: 'fuera_de_horario',
       codigo: 'FUERA_DE_HORARIO',
       sugerencias: sugs,
-      message: `El horario solicitado (${String(hora || '').trim() || 'inválido'}) está fuera de los bloques de atención de Benjamín Yáñez (lunes a viernes de 09:00 a 12:00 y 14:00 a 18:00 hrs; 13:00 colación).`,
+      message: `El horario solicitado (${String(hora || '').trim() || 'inválido'}) está fuera de los bloques de atención de Benjamín Yáñez (lunes a domingo de 09:00 a 12:00 y 14:00 a 18:00 hrs; 13:00 colación).`,
     };
   }
 
@@ -526,7 +506,7 @@ function construirMensajeReunionWhatsApp(respuestaBase, resultadoReserva, { fech
     return (
       `⚠️ No fue posible agendar la reunión para ${fecha || 'la fecha indicada'} ${hora ? rangoSolicitado : 'en la hora indicada'}.\n` +
       `${detalle}${sugTxt}\n` +
-      `Indícame qué día hábil (lunes a viernes) y bloque horario prefieres para dejar ingresada tu reunión.`
+      `Indícame qué fecha (lunes a domingo) y bloque horario prefieres para dejar ingresada tu reunión.`
     );
   }
 
@@ -713,7 +693,7 @@ function construirMensajeDisponibilidadWhatsApp(
       : `👉 Indícame qué día y horario${modLabel} te acomoda para dejar registrada tu reunión de inmediato.`;
 
   const bloqueDisponibilidad = [
-    `📅 *Disponibilidad real de Benjamín Yáñez (Lunes a Viernes)*:`,
+    `📅 *Disponibilidad real de Benjamín Yáñez (Lunes a Domingo)*:`,
     ...lineasDias,
     '',
     preguntaCierre,

@@ -573,6 +573,7 @@ app.patch('/api/tickets/:id', requireTriageAuth, async (req, res) => {
       fecha_visita,
       duracion_bloques,
       detalle_modalidad,
+      tecnico_asignado,
       validar_horario_benjamin,
       expected_updated_at,
       expectedUpdatedAt,
@@ -584,6 +585,7 @@ app.patch('/api/tickets/:id', requireTriageAuth, async (req, res) => {
       fecha_visita,
       duracion_bloques,
       detalle_modalidad,
+      tecnico_asignado,
       validar_horario_benjamin: Boolean(validar_horario_benjamin),
       expected_updated_at: expected_updated_at || expectedUpdatedAt || updated_at,
     });
