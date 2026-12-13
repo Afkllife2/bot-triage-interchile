@@ -1820,7 +1820,7 @@
           <label for="tk-sintoma">Detalle / Síntoma u observación</label>
           <input type="text" id="tk-sintoma" class="agenda-input" placeholder="Ej: Llamada comercial solicitando mantención semestral" />
         </div>
-        <div class="agenda-field">
+        <div class="agenda-field" id="tk-tecnico-wrap">
           <label for="tk-tecnico">Técnico asignado (opcional)</label>
           <select id="tk-tecnico" class="agenda-input">
             <option value="">— Sin asignar —</option>
@@ -2251,6 +2251,14 @@
     return found ? found.zona : '';
   }
 
+  function ticketRequiereTecnico(tOrMotivo) {
+    const motivo = typeof tOrMotivo === 'string'
+      ? tOrMotivo
+      : String(tOrMotivo?.motivo_principal || tOrMotivo?.tipo_solicitud || '');
+    const m = motivo.toLowerCase();
+    return m.includes('mantenci') || m.includes('falla') || m.includes('instalaci');
+  }
+
   function opcionesTecnicoHTML(actual = '') {
     const val = String(actual || '').trim();
     const santiagoOpts = TECNICOS_INTERCHILE.filter(tc => tc.zona === 'Santiago')
@@ -2586,9 +2594,10 @@
           </div>
           ${sintoma ? `<div class="ticket-subline">${sintoma}</div>` : ''}
           <div class="ticket-cat-row">${categoriaTicketHTML(t)}</div>
+          ${(ticketRequiereTecnico(t) || t.tecnico_asignado) ? `
           <div class="tech-assign-bar" onclick="event.stopPropagation()">
             <select class="tech-select-inline${t.tecnico_asignado ? ' is-assigned' : ''}" aria-label="Técnico asignado ticket ${idNum}" onchange="asignarTecnicoTicket(${idNum}, this.value)">${opcionesTecnicoHTML(t.tecnico_asignado || '')}</select>
-          </div>
+          </div>` : ''}
           ${(() => {
             if (!fechaVisitaLegible) return '';
             const rVin = todasLasReuniones.find(rv => Number(rv.caso_id) === idNum && rv.estado !== 'cancelada');
@@ -2643,7 +2652,9 @@
       <div><strong>Categorías:</strong> <span class="ticket-cat-row" style="display:inline-flex;margin-top:0">${categoriaTicketHTML(t)}</span></div>
       <div><strong>Equipo / Servicio:</strong> ${esc(equipoTxt)}</div>
       <div><strong>Detalle / Síntoma:</strong> ${esc(t.sintoma_observacion || 'Sin detalle adicional')}</div>
-      <div><strong>Técnico a cargo:</strong> <select id="det-ticket-tecnico" class="tech-select-inline${t.tecnico_asignado ? ' is-assigned' : ''}" onchange="asignarTecnicoTicket(${Number(t.id)}, this.value, false, true)">${opcionesTecnicoHTML(t.tecnico_asignado || '')}</select></div>
+      ${(ticketRequiereTecnico(t) || t.tecnico_asignado)
+        ? `<div><strong>Técnico a cargo:</strong> <select id="det-ticket-tecnico" class="tech-select-inline${t.tecnico_asignado ? ' is-assigned' : ''}" onchange="asignarTecnicoTicket(${Number(t.id)}, this.value, false, true)">${opcionesTecnicoHTML(t.tecnico_asignado || '')}</select></div>`
+        : `<div><strong>Evaluación comercial:</strong> Benjamín Yáñez / Equipo Comercial (cotización de partidas)</div>`}
       <div><strong>Estimación referencial:</strong> ${typeof t.cotizacion_total === 'number' ? `<strong>${formatearCLP(t.cotizacion_total)}</strong> (Neto + IVA 19%)` : 'Por evaluar / cotizar según visita'}</div>
       <div><strong>Ingresado:</strong> ${esc(fechaTxt)}</div>
       ${(() => {
@@ -4029,8 +4040,13 @@
 
   function actualizarPreviewCotizacionTicket() {
     const badge = document.getElementById('tk-quote-preview');
-    if (!badge) return;
     const motivo = document.getElementById('tk-motivo')?.value || 'Mantención';
+    const wrapTec = document.getElementById('tk-tecnico-wrap');
+    const selTec = document.getElementById('tk-tecnico');
+    const llevaTec = ticketRequiereTecnico(motivo);
+    if (wrapTec) wrapTec.style.display = llevaTec ? '' : 'none';
+    if (!llevaTec && selTec) selTec.value = '';
+    if (!badge) return;
     const equipo = document.getElementById('tk-equipo')?.value || '';
     const cant = Math.min(20, Math.max(1, Number(document.getElementById('tk-cantidad')?.value) || 1));
     const neto = estimarNetoReferencialUI(motivo, equipo);
@@ -4056,7 +4072,9 @@
     const equipo_tipo = document.getElementById('tk-equipo')?.value || '';
     const equipo_marca = (document.getElementById('tk-marca')?.value || '').trim();
     const sintoma_observacion = (document.getElementById('tk-sintoma')?.value || '').trim();
-    const tecnico_asignado = (document.getElementById('tk-tecnico')?.value || '').trim();
+    const tecnico_asignado = ticketRequiereTecnico(tipo_solicitud)
+      ? (document.getElementById('tk-tecnico')?.value || '').trim()
+      : '';
     const fb = document.getElementById('tk-nuevo-feedback');
 
     if (!cliente_nombre) {

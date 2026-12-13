@@ -695,6 +695,7 @@ describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones +
     expect(res.text).toContain('btn-danger-soft');
     expect(res.text).toContain('Semana Lun–Dom');
     expect(res.text).toContain('asignarTecnicoTicket');
+    expect(res.text).toContain('ticketRequiereTecnico');
     expect(res.text).toContain('Diego Osorio');
     expect(res.text).toContain('Esteban Pérez');
     expect(res.text).toContain('Miguel Quesada');
