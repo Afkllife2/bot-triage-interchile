@@ -1497,6 +1497,64 @@ async function actualizarEstadoReunion(id, { estado, fecha_reunion, hora_reunion
 }
 
 /**
+ * Elimina definitivamente una reunión histórica o descartada (`cancelada` / `completada`).
+ * Impide borrar citas activas (`ingresada`, `confirmada`, `reagendada`) por trazabilidad.
+ */
+async function eliminarReunion(id) {
+  const numId = Number(id);
+  if (!Number.isInteger(numId) || numId <= 0) {
+    return {
+      ok: false,
+      error: 'invalid_id',
+      status: 400,
+      message: 'ID de reunión inválido',
+    };
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await ensureReunionesSchema(client);
+    await client.query('BEGIN');
+
+    const curRes = await client.query(
+      `SELECT id, caso_id, cliente_nombre, estado
+       FROM public.reuniones
+       WHERE id = $1
+       FOR UPDATE`,
+      [numId]
+    );
+    if (!curRes || !Array.isArray(curRes.rows) || curRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return { ok: false, error: 'not_found', status: 404, message: 'Reunión no encontrada' };
+    }
+
+    const row = curRes.rows[0];
+    if (row.estado !== 'cancelada' && row.estado !== 'completada') {
+      await client.query('ROLLBACK');
+      return {
+        ok: false,
+        error: 'estado_no_eliminable',
+        codigo: 'ESTADO_NO_ELIMINABLE',
+        status: 400,
+        message: 'Solo se pueden eliminar definitivamente citas canceladas o completadas. Cancela la cita primero si deseas descartarla.',
+      };
+    }
+
+    await client.query(`DELETE FROM public.reuniones WHERE id = $1`, [numId]);
+    await client.query('COMMIT');
+    console.log(`🗑️ Reunión #R-${numId} eliminada definitivamente (${row.estado})`);
+    return { ok: true, status: 200, data: { deleted: true, id: numId } };
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    logError('db.eliminarReunion', error);
+    throw error;
+  } finally {
+    if (client) client.release();
+  }
+}
+
+/**
  * Cierra los casos `en_proceso` vigentes de un teléfono cuando el usuario ejecuta `/reset`,
  * asegurando que el siguiente flujo cree un Ticket nuevo limpio en el Dashboard.
  */
@@ -1653,6 +1711,7 @@ module.exports = {
   listarReuniones,
   crearReservaReunion,
   actualizarEstadoReunion,
+  eliminarReunion,
   normalizarReunionRow,
   normalizarTelefonoStorage,
   encodeCursor,

@@ -854,4 +854,37 @@ describe('Capa de Datos `src/db.js` — Contrato KRON2-152 y Sprint 3', () => {
     expect(updTicketSql).toBeTruthy();
     expect(updTicketSql).toContain("estado = 'agendado'");
   });
+
+  test('eliminarReunion valida ID (400), bloquea citas activas (400 ESTADO_NO_ELIMINABLE), maneja 404 y borra canceladas/completadas (200)', async () => {
+    const badId = await db.eliminarReunion('abc');
+    expect(badId.status).toBe(400);
+
+    mockQuery.mockReset();
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [] }) // SELECT FOR UPDATE vacío
+      .mockResolvedValueOnce({}); // ROLLBACK
+    const notFound = await db.eliminarReunion(999);
+    expect(notFound.status).toBe(404);
+
+    mockQuery.mockReset();
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ id: 5, caso_id: null, cliente_nombre: 'Activa', estado: 'confirmada' }] })
+      .mockResolvedValueOnce({}); // ROLLBACK
+    const activaBlock = await db.eliminarReunion(5);
+    expect(activaBlock.status).toBe(400);
+    expect(activaBlock.codigo).toBe('ESTADO_NO_ELIMINABLE');
+
+    mockQuery.mockReset();
+    mockQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ id: 1, caso_id: null, cliente_nombre: 'Camila Rojas', estado: 'completada' }] })
+      .mockResolvedValueOnce({ rowCount: 1 }) // DELETE
+      .mockResolvedValueOnce({}); // COMMIT
+    const okDel = await db.eliminarReunion(1);
+    expect(okDel.ok).toBe(true);
+    expect(okDel.status).toBe(200);
+    expect(okDel.data).toEqual({ deleted: true, id: 1 });
+  });
 });
