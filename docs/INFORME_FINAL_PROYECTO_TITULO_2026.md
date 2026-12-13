@@ -709,9 +709,9 @@ Capturas reales en WhatsApp oficial (`+56 9 7235 2751`) acreditando retención d
 ### Anexo A-5 — Evidencia del Arnés Anti-Alucinaciones Kronos (`HU-21`)
 Ejecución en Jest validando `test/arneses.test.js` con intercepción de marcas/repuestos ficticios hacia `[dato por confirmar]`.
 
-![Anexo A-5: Suite automatizada del Arnés Anti-Alucinación](evidencias_png/Evidencia_HU21_Jest_Tests_Arneses_Kronos.png)
+![Anexo A-5: Suite automatizada del Arnés Anti-Alucinación](defensa_evidencias/real_arneses_kronos_hu21.png)
 
-*Anexo A-5: Verificación automatizada de sanitización determinista contra catálogo Kronos (test/arneses.test.js).*
+*Anexo A-5: Ejecución real en consola Windows PowerShell de npx jest test/arneses.test.js --coverage --verbose --runInBand (15/15 PASS, verificando reemplazo a [dato por confirmar] e inmutabilidad).*
 
 ### Anexo A-6 — Conversación Real en WhatsApp Oficial con Tarifario `D01` (`Folio #6 · $71.400 CLP`)
 Captura real del canal `+56 9 7235 2751` demostrando diálogo natural sin menús `1/2`, identificación de equipo *Split muro marca Daikin* en Providencia y cálculo referencial oficial (`$60.000 + $11.400 IVA = $71.400 CLP`).
