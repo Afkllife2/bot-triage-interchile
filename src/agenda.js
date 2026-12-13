@@ -533,6 +533,196 @@ function construirMensajeReunionWhatsApp(respuestaBase, resultadoReserva, { fech
   return respuestaBase;
 }
 
+/**
+ * Detecta si el mensaje consulta por días u horarios disponibles para agendar visita/reunión
+ * sin haber fijado un bloque horario concreto.
+ */
+function esConsultaDisponibilidadAgenda(texto) {
+  if (typeof texto !== 'string' || !texto.trim()) return false;
+  const norm = texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  return (
+    /\b(?:que|cual(?:es)?)\s+(?:dias?|fechas?|horarios?|horas?|bloques?)\b[\s\S]{0,40}\b(?:disponib|libres?|tienes?|tiene|hay|puedes?)\b/i.test(norm) ||
+    /\b(?:dias?|horarios?|horas?|bloques?|fechas?)\s+(?:disponibles?|libres?)\b/i.test(norm) ||
+    /\bcuando\s+(?:tienes?|tiene|hay|puedes?|podemos)\b[\s\S]{0,30}\b(?:disponib|hora|reunion|visita|ir|agend)/i.test(norm) ||
+    /\bdisponibilidad\s+(?:de\s+)?(?:benjamin|agenda|visita|reunion|horarios?|dias?)\b/i.test(norm) ||
+    /\bque\s+disponibilidad\s+(?:tienes?|hay|tienen)\b/i.test(norm)
+  );
+}
+
+/**
+ * Formatea una fecha YYYY-MM-DD como etiqueta legible en español chileno (ej. "Lunes 14/12").
+ */
+function formatearEtiquetaDiaReunion(fechaIso) {
+  const norm = normalizarFechaReunion(fechaIso);
+  if (!norm) return String(fechaIso || '');
+  const [y, m, d] = norm.split('-').map(Number);
+  try {
+    const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+    const parts = new Intl.DateTimeFormat('es-CL', {
+      timeZone: 'UTC',
+      weekday: 'long',
+      day: '2-digit',
+      month: '2-digit',
+    }).formatToParts(dt);
+    const weekdayRaw = parts.find((p) => p.type === 'weekday')?.value || '';
+    const day = parts.find((p) => p.type === 'day')?.value || String(d).padStart(2, '0');
+    const month = parts.find((p) => p.type === 'month')?.value || String(m).padStart(2, '0');
+    const weekday = weekdayRaw
+      ? weekdayRaw.charAt(0).toUpperCase() + weekdayRaw.slice(1)
+      : '';
+    return weekday ? `${weekday} ${day}/${month}` : `${day}/${month}`;
+  } catch (_) {
+    return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+  }
+}
+
+/**
+ * Calcula bloques libres para una fecha puntual descontando reuniones activas,
+ * horas ya transcurridas de hoy y bloques donde no quepa `duracionBloques`.
+ */
+function calcularBloquesLibresFecha(fechaNorm, reunionesDia, { hoyRef, horaActual, duracionBloques }) {
+  const disp = calcularDisponibilidadDia(fechaNorm, reunionesDia);
+  const libresSet = new Set(disp.disponibles);
+
+  return disp.disponibles.filter((bloque) => {
+    if (hoyRef && fechaNorm === hoyRef && horaActual && bloque <= horaActual) {
+      return false;
+    }
+    if (duracionBloques <= 1) return true;
+    const exp = expandirBloquesReunion(bloque, duracionBloques);
+    return exp.ok && exp.bloques.every((slot) => libresSet.has(slot));
+  });
+}
+
+/**
+ * Obtiene los próximos días hábiles con disponibilidad real en la agenda de Benjamín Yáñez.
+ */
+function obtenerProximosDiasDisponibles({
+  reuniones = [],
+  desdeFecha = null,
+  horaActual = undefined,
+  diasObjetivo = 3,
+  fechaEspecifica = null,
+  duracionBloques = 1,
+} = {}) {
+  const ahoraChile = timestampAFechaHoraChile(new Date());
+  const hoyRef = normalizarFechaReunion(desdeFecha || '') || ahoraChile?.fecha || fechaHoyChile();
+  const horaRef =
+    horaActual !== undefined
+      ? horaActual
+      : desdeFecha
+        ? null
+        : (ahoraChile?.hora || null);
+  const dur = normalizarDuracionBloques(duracionBloques, { defecto: 1 }) || 1;
+  const maxDias = Math.max(1, Math.min(7, Number(diasObjetivo) || 3));
+
+  const porFecha = new Map();
+  for (const r of Array.isArray(reuniones) ? reuniones : []) {
+    if (!r || String(r.estado || '').toLowerCase() === 'cancelada') continue;
+    const f = normalizarFechaReunion(String(r.fecha_reunion || ''));
+    if (!f) continue;
+    if (!porFecha.has(f)) porFecha.set(f, []);
+    porFecha.get(f).push(r);
+  }
+
+  const fechaEspNorm = normalizarFechaReunion(String(fechaEspecifica || ''));
+  const dias = [];
+
+  if (fechaEspNorm && fechaEspNorm >= hoyRef && esDiaHabilReunion(fechaEspNorm)) {
+    const libres = calcularBloquesLibresFecha(fechaEspNorm, porFecha.get(fechaEspNorm) || [], {
+      hoyRef,
+      horaActual: horaRef,
+      duracionBloques: dur,
+    });
+    if (libres.length > 0) {
+      dias.push({
+        fecha: fechaEspNorm,
+        etiqueta: formatearEtiquetaDiaReunion(fechaEspNorm),
+        disponibles: libres,
+        duracion_bloques: dur,
+      });
+    }
+  }
+
+  if (dias.length === 0) {
+    const [y, m, d] = hoyRef.split('-').map(Number);
+    const cursor = new Date(Date.UTC(y, m - 1, d));
+    for (let i = 0; i < 14 && dias.length < maxDias; i += 1) {
+      const f = cursor.toISOString().slice(0, 10);
+      if (esDiaHabilReunion(f)) {
+        const libres = calcularBloquesLibresFecha(f, porFecha.get(f) || [], {
+          hoyRef,
+          horaActual: horaRef,
+          duracionBloques: dur,
+        });
+        if (libres.length > 0) {
+          dias.push({
+            fecha: f,
+            etiqueta: formatearEtiquetaDiaReunion(f),
+            disponibles: libres,
+            duracion_bloques: dur,
+          });
+        }
+      }
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+  }
+
+  return {
+    ok: true,
+    desde_fecha: hoyRef,
+    fecha_consultada: fechaEspNorm || null,
+    duracion_bloques: dur,
+    dias,
+  };
+}
+
+/**
+ * Redacta en WhatsApp los días y bloques horarios realmente disponibles de Benjamín Yáñez.
+ */
+function construirMensajeDisponibilidadWhatsApp(
+  respuestaBase,
+  resumenDisponibilidad,
+  { modalidad = 'No especificada', duracion_bloques = 1, necesitaDireccionPresencial = false } = {}
+) {
+  const dias = Array.isArray(resumenDisponibilidad?.dias) ? resumenDisponibilidad.dias : [];
+  if (dias.length === 0) return respuestaBase;
+
+  const dur = normalizarDuracionBloques(duracion_bloques, { defecto: 1 }) || 1;
+  const modLabel =
+    modalidad === 'Online'
+      ? ' (Online)'
+      : modalidad === 'Presencial'
+        ? ' (Presencial)'
+        : '';
+
+  const lineasDias = dias.map((dia) => {
+    const slotsTxt = dia.disponibles
+      .map((h) => (dur > 1 ? formatearRangoHorarioReunion(h, dur) : h))
+      .join(', ');
+    return `• *${dia.etiqueta}* (${dia.fecha}): ${slotsTxt} hrs`;
+  });
+
+  const preguntaCierre =
+    modalidad === 'Presencial' && necesitaDireccionPresencial
+      ? `👉 Indícame qué día, horario${modLabel} y tu dirección exacta en terreno (o si prefieres Oficina InterChile) te acomoda para dejar registrada tu visita.`
+      : `👉 Indícame qué día y horario${modLabel} te acomoda para dejar registrada tu reunión de inmediato.`;
+
+  const bloqueDisponibilidad = [
+    `📅 *Disponibilidad real de Benjamín Yáñez (Lunes a Viernes)*:`,
+    ...lineasDias,
+    '',
+    preguntaCierre,
+  ].join('\n');
+
+  const base = (respuestaBase || '').trim();
+  return base ? `${base}\n\n${bloqueDisponibilidad}` : bloqueDisponibilidad;
+}
+
 module.exports = {
   BLOQUES_MANANA,
   BLOQUES_TARDE,
@@ -560,4 +750,8 @@ module.exports = {
   calcularDisponibilidadDia,
   sugerirHorariosCercanos,
   construirMensajeReunionWhatsApp,
+  esConsultaDisponibilidadAgenda,
+  formatearEtiquetaDiaReunion,
+  obtenerProximosDiasDisponibles,
+  construirMensajeDisponibilidadWhatsApp,
 };

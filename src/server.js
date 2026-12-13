@@ -14,8 +14,12 @@ const {
 } = require('./metricsStore'); // HU-22
 const {
   construirMensajeReunionWhatsApp,
+  construirMensajeDisponibilidadWhatsApp,
   construirDetalleModalidad,
+  esConsultaDisponibilidadAgenda,
+  normalizarFechaReunion,
   normalizarModalidad,
+  obtenerProximosDiasDisponibles,
 } = require('./agenda'); // HU-23
 require('dotenv').config();
 
@@ -222,6 +226,62 @@ async function esWebhookDuplicado(waMessage, telefonoCliente) {
 }
 
 /**
+ * Consulta en BD la disponibilidad real de Benjamín Yáñez cuando el cliente pregunta
+ * por días/horarios disponibles o solicita agendar sin fecha/hora exactas.
+ */
+async function obtenerResumenDisponibilidadParaFicha(fichaEstructurada, textoEntrada) {
+  if (!fichaEstructurada || fichaEstructurada._noPersistir || fichaEstructurada.requiere_derivacion) {
+    return null;
+  }
+  if (fichaEstructurada.solicita_reunion && fichaEstructurada.reunion_fecha && fichaEstructurada.reunion_hora) {
+    return null;
+  }
+
+  const pideDisponibilidad = Boolean(
+    fichaEstructurada.consulta_disponibilidad_agenda ||
+      esConsultaDisponibilidadAgenda(textoEntrada) ||
+      (fichaEstructurada.solicita_reunion && (!fichaEstructurada.reunion_fecha || !fichaEstructurada.reunion_hora))
+  );
+  if (!pideDisponibilidad) return null;
+
+  const fechaEspecifica = normalizarFechaReunion(fichaEstructurada.reunion_fecha || '');
+  const duracionBloques = Math.min(5, Math.max(1, Number(fichaEstructurada.reunion_duracion_bloques) || 1));
+  let reunionesActivas = [];
+
+  if (typeof db.listarReuniones === 'function') {
+    try {
+      const listado = await db.listarReuniones(
+        fechaEspecifica ? { fecha: fechaEspecifica, todos: true } : { todos: true }
+      );
+      if (listado && listado.ok) {
+        if (Array.isArray(listado.data) && listado.data.length > 0) {
+          reunionesActivas = listado.data;
+        } else if (
+          fechaEspecifica &&
+          Array.isArray(listado.disponibilidad?.ocupados) &&
+          listado.disponibilidad.ocupados.length > 0
+        ) {
+          reunionesActivas = listado.disponibilidad.ocupados.map((hora) => ({
+            fecha_reunion: listado.disponibilidad.fecha || fechaEspecifica,
+            hora_reunion: hora,
+            duracion_bloques: 1,
+            estado: 'confirmada',
+          }));
+        }
+      }
+    } catch (err) {
+      console.warn(`⚠️ [Agenda] No se pudo consultar disponibilidad para WhatsApp: ${err.message}`);
+    }
+  }
+
+  return obtenerProximosDiasDisponibles({
+    reuniones: reunionesActivas,
+    fechaEspecifica,
+    duracionBloques,
+  });
+}
+
+/**
  * 2. POST /webhooks/meta
  * Recepción de mensajes de WhatsApp con verificación obligatoria HMAC-SHA256.
  * No registra cabeceras completas, tokens ni contenido íntegro de conversaciones.
@@ -336,10 +396,28 @@ app.post('/webhooks/meta', async (req, res) => {
                 modalidad: normalizarModalidad(fichaEstructurada.reunion_modalidad, { defecto: 'Online' }),
               });
             }
+            const resumenDisponibilidad = !resultadoReunion
+              ? await obtenerResumenDisponibilidadParaFicha(fichaEstructurada, entrada.texto)
+              : null;
+            if (resumenDisponibilidad) {
+              const modalidadDisp = normalizarModalidad(fichaEstructurada.reunion_modalidad, {
+                estricto: true,
+                defecto: 'No especificada',
+              }) || 'No especificada';
+              const necesitaDireccionPresencial = !String(
+                fichaEstructurada.reunion_detalle || fichaEstructurada.sucursal_direccion || ''
+              ).trim();
+              mensajeFinal = construirMensajeDisponibilidadWhatsApp(mensajeFinal, resumenDisponibilidad, {
+                modalidad: modalidadDisp,
+                duracion_bloques: Math.min(5, Math.max(1, Number(fichaEstructurada.reunion_duracion_bloques) || 1)),
+                necesitaDireccionPresencial,
+              });
+            }
             if (fichaEstructurada.requiere_derivacion) {
               await enviarMensajeWhatsApp(telefonoCliente, mensajeFinal);
             } else if (
               (!resultadoReunion || resultadoReunion.ok) &&
+              !resumenDisponibilidad &&
               fichaEstructurada.opciones_botones &&
               fichaEstructurada.opciones_botones.length > 0
             ) {

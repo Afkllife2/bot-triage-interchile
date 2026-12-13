@@ -304,12 +304,22 @@ function normalizarSubtipoMantencion(valor) {
  */
 function calcularCotizacionBorrador(params = {}) {
   const motivo = (params.tipo_solicitud || params.motivo_principal || '').trim();
-  const categoriaEquipo = normalizarCategoriaEquipo(params.equipo_tipo);
   const subtipoMantencion = normalizarSubtipoMantencion(params.subtipo_mantencion);
   const equipoCapacidad =
     typeof params.equipo_capacidad === 'string' && params.equipo_capacidad.trim()
       ? params.equipo_capacidad.trim()
       : null;
+
+  const sintomaNorm = normalizarClave(params.sintoma_observacion || '');
+  const tipoNorm = normalizarClave(params.equipo_tipo || '');
+  const inferirIndustrialVent =
+    (tipoNorm.includes('extractor') || tipoNorm.includes('inyector')) &&
+    !tipoNorm.includes('industrial') &&
+    /\b(?:extractor|extractores|inyector|inyectores)\s+(?:de\s+aire\s+)?(?:industrial(?:es)?|grandes?)\b/i.test(sintomaNorm);
+  const equipoTipoEfectivo = inferirIndustrialVent
+    ? `${params.equipo_tipo} industrial`.trim()
+    : params.equipo_tipo;
+  const categoriaEquipo = normalizarCategoriaEquipo(equipoTipoEfectivo);
 
   // Opción A comercial + CA-3: no inventar montos en Instalación, Suministro, Arriendo, Proyectos o Reparación
   if (
@@ -331,7 +341,7 @@ function calcularCotizacionBorrador(params = {}) {
   let estadoValor = 'Referencial';
 
   if (motivo === 'Mantención') {
-    const tarifaPrev = resolverTarifaPreventiva(params.equipo_tipo, equipoCapacidad || '');
+    const tarifaPrev = resolverTarifaPreventiva(equipoTipoEfectivo, equipoCapacidad || '');
     if (!tarifaPrev || tarifaPrev.requiereEvaluacion) {
       return null;
     }

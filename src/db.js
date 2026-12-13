@@ -328,6 +328,7 @@ async function guardarCasoTriage(ficha, telefonoCliente) {
       equipo_tipo: ficha.equipo_tipo,
       equipo_capacidad: equipoCapacidad,
       subtipo_mantencion: subtipoMantencion,
+      sintoma_observacion: ficha.sintoma_observacion || '',
       equipo_marca: ficha.equipo_marca,
       prioridad: ficha.prioridad,
       cantidad_equipos: cantidadEquipos,

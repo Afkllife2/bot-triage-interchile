@@ -307,6 +307,45 @@ describe('[INT-HU-23] (AAI-102) — Pruebas Unitarias de src/agenda.js', () => {
     expect(agenda.construirMensajeReunionWhatsApp('Base original', null)).toBe('Base original');
     expect(agenda.construirMensajeReunionWhatsApp('Base original', { status: 500 })).toBe('Base original');
   });
+
+  test('Consulta abierta de disponibilidad detecta intención, salta fines de semana y descuenta citas y horas pasadas', () => {
+    expect(agenda.esConsultaDisponibilidadAgenda('ya, agendemos una visita tecnica, que dias tienes disponible?')).toBe(true);
+    expect(agenda.esConsultaDisponibilidadAgenda('Quiero agendar el lunes a las 11:00')).toBe(false);
+
+    const resumen = agenda.obtenerProximosDiasDisponibles({
+      desdeFecha: '2026-12-13', // Domingo -> parte el Lunes 2026-12-14
+      horaActual: '16:40',
+      diasObjetivo: 2,
+      reuniones: [
+        { fecha_reunion: '2026-12-14', hora_reunion: '09:00', duracion_bloques: 2, estado: 'ingresada' },
+        { fecha_reunion: '2026-12-14', hora_reunion: '14:00', duracion_bloques: 2, estado: 'confirmada' },
+        { fecha_reunion: '2026-12-14', hora_reunion: '11:00', duracion_bloques: 1, estado: 'cancelada' }, // No ocupa
+      ],
+    });
+
+    expect(resumen.dias).toHaveLength(2);
+    expect(resumen.dias[0].fecha).toBe('2026-12-14');
+    expect(resumen.dias[0].disponibles).toEqual(['11:00', '12:00', '16:00', '17:00', '18:00']);
+    expect(resumen.dias[1].fecha).toBe('2026-12-15');
+
+    // Si hoy lunes ya son las 13:20, descarta bloques de la mañana de hoy
+    const resumenMismoDia = agenda.obtenerProximosDiasDisponibles({
+      desdeFecha: '2026-12-14',
+      horaActual: '13:20',
+      diasObjetivo: 1,
+      reuniones: [{ fecha_reunion: '2026-12-14', hora_reunion: '14:00', duracion_bloques: 2, estado: 'confirmada' }],
+    });
+    expect(resumenMismoDia.dias[0].disponibles).toEqual(['16:00', '17:00', '18:00']);
+
+    const msgDisp = agenda.construirMensajeDisponibilidadWhatsApp('Revisando agenda...', resumen, {
+      modalidad: 'Presencial',
+      necesitaDireccionPresencial: true,
+    });
+    expect(msgDisp).toContain('Disponibilidad real de Benjamín Yáñez');
+    expect(msgDisp).toContain('2026-12-14');
+    expect(msgDisp).toContain('11:00, 12:00, 16:00, 17:00, 18:00 hrs');
+    expect(msgDisp).toContain('dirección exacta');
+  });
 });
 
 describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones + Widget Dashboard', () => {
@@ -737,5 +776,71 @@ describe('[INT-HU-23] (AAI-102) — Integración WhatsApp + API /api/reuniones +
     const deleted = await request(app).delete('/api/reuniones/1').set('Authorization', AUTH_HEADER);
     expect(deleted.status).toBe(200);
     expect(deleted.body).toEqual({ ok: true, data: { deleted: true, id: 1 } });
+  });
+
+  test('CA-7 Integración WhatsApp consulta abierta de disponibilidad: responde bloques libres reales y tarifa V02 extractor industrial', async () => {
+    jest
+      .useFakeTimers({
+        doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      })
+      .setSystemTime(new Date('2026-12-13T16:30:00-03:00'));
+    try {
+      db.guardarCasoTriage.mockResolvedValueOnce(16);
+      extraerFichaTriage.mockResolvedValueOnce({
+        tipo_solicitud: 'Mantención',
+        cliente_nombre: 'Rodrigo Pérez',
+        sucursal_comuna: 'Santiago Centro',
+        sucursal_direccion: '',
+        equipo_tipo: 'Extractor industrial',
+        equipo_marca: 'Anwo',
+        subtipo_mantencion: 'Preventiva',
+        sintoma_observacion: 'Mantención preventiva para extractor industrial marca Anwo',
+        prioridad: 'Normal',
+        disponibilidad_cliente: '',
+        tiene_fotos: false,
+        requiere_derivacion: false,
+        solicita_reunion: true,
+        consulta_disponibilidad_agenda: true,
+        reunion_fecha: '',
+        reunion_hora: '',
+        reunion_duracion_bloques: 1,
+        reunion_modalidad: 'Presencial',
+        reunion_detalle: '',
+        opciones_botones: [],
+        respuesta_cliente: 'Con gusto Rodrigo, revisemos los horarios disponibles para tu visita técnica.',
+      });
+
+      db.listarReuniones.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        data: [
+          { fecha_reunion: '2026-12-14', hora_reunion: '09:00', duracion_bloques: 2, estado: 'confirmada' },
+          { fecha_reunion: '2026-12-14', hora_reunion: '14:00', duracion_bloques: 2, estado: 'ingresada' },
+        ],
+      });
+
+      const payload = crearPayloadWhatsApp('ya, agendemos una visita tecnica, que dias tienes disponible?');
+      const { raw, sig } = firmarWebhook(payload);
+
+      const res = await request(app)
+        .post('/webhooks/meta')
+        .set('X-Hub-Signature-256', sig)
+        .set('Content-Type', 'application/json')
+        .send(raw);
+
+      expect(res.status).toBe(200);
+      expect(db.crearReservaReunion).not.toHaveBeenCalled();
+      expect(db.listarReuniones).toHaveBeenCalledWith({ todos: true });
+      expect(enviarMensajeWhatsApp).toHaveBeenCalledTimes(1);
+
+      const textoWa = enviarMensajeWhatsApp.mock.calls[0][1];
+      expect(textoWa).toContain('Folio #16 · V02');
+      expect(textoWa).toContain('$142.800 CLP');
+      expect(textoWa).toContain('Disponibilidad real de Benjamín Yáñez');
+      expect(textoWa).toContain('2026-12-14): 11:00, 12:00, 16:00, 17:00, 18:00 hrs');
+      expect(textoWa).toContain('2026-12-15');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

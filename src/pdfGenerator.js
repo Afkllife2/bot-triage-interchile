@@ -141,6 +141,7 @@ function generarFichaCotizacionPDF(ticket = {}) {
     equipo_tipo: equipoTipoBase,
     equipo_capacidad: equipoCapacidad,
     subtipo_mantencion: subtipoMantencion,
+    sintoma_observacion: sintoma,
     equipo_marca: equipoMarca,
     prioridad_sugerida: prioridad,
     cantidad_equipos: cantidadEquipos,

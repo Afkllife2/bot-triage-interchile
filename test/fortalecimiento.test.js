@@ -273,6 +273,36 @@ describe('Pilar 2 — Tarifario oficial InterChile (D01-E02), Opción A y multi-
       .replace(/\\([()])/g, '$1');
     expect(pdfInstalacion).toContain('FICHA TECNICA DE LEVANTAMIENTO');
     expect(pdfInstalacion).toContain('Split · 18.000 BTU');
+
+    // Regresión V02: Extractor industrial Anwo (tanto explícito como desde síntoma) NO cae a V01 ($60.000)
+    const arnesExtractorInd = await validarFichaConKronos({
+      tipo_solicitud: 'Mantención',
+      equipo_tipo: 'Extractor industrial',
+      equipo_marca: 'Anwo',
+      subtipo_mantencion: 'Preventiva',
+      sintoma_observacion: 'Mantención preventiva para extractor industrial marca Anwo',
+    });
+    expect(arnesExtractorInd.valido).toBe(true);
+    expect(arnesExtractorInd.fichaCorregida.equipo_tipo).toBe('Extractor industrial');
+
+    const cotExtractorExplicito = calcularCotizacionBorrador({
+      tipo_solicitud: 'Mantención',
+      equipo_tipo: 'Extractor industrial',
+      subtipo_mantencion: 'Preventiva',
+    });
+    expect(cotExtractorExplicito.codigo_tarifario).toBe('V02');
+    expect(cotExtractorExplicito.subtotal_neto).toBe(120000);
+    expect(cotExtractorExplicito.total_clp).toBe(142800);
+
+    const cotExtractorDesdeSintoma = calcularCotizacionBorrador({
+      tipo_solicitud: 'Mantención',
+      equipo_tipo: 'Extractor',
+      sintoma_observacion: 'Necesito mantención preventiva para un extractor industrial marca Anwo',
+      subtipo_mantencion: 'Preventiva',
+    });
+    expect(cotExtractorDesdeSintoma.codigo_tarifario).toBe('V02');
+    expect(cotExtractorDesdeSintoma.subtotal_neto).toBe(120000);
+    expect(cotExtractorDesdeSintoma.total_clp).toBe(142800);
   });
 });
 

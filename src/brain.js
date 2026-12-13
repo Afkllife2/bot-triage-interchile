@@ -2,7 +2,7 @@ require('dotenv').config();
 const { ChatGoogleGenerativeAI } = require('@langchain/google-genai');
 const { HumanMessage, AIMessage, SystemMessage } = require('@langchain/core/messages');
 const { z } = require('zod');
-const { fechaHoyChile } = require('./agenda');
+const { fechaHoyChile, esConsultaDisponibilidadAgenda } = require('./agenda');
 const db = require('./db');
 
 // ==========================================
@@ -39,7 +39,7 @@ const FichaTriage = z.object({
     .describe("Dirección exacta si la provee. Si no lo dice, dejar vacío."),
   equipo_tipo: z
     .string()
-    .describe("El tipo de equipo o sistema (Ej: Split muro, Ventana, Portátil, Multisplit 2 interiores, Multisplit 3 interiores, Cassette, Equipo 360, Piso-Cielo, Ducto, Unidad interior VRV/VRF, Unidad exterior VRV/VRF, Fan coil accesible, Fan coil oculto, Split enfriado por agua, Close Control, Rooftop, UMA, Chiller aire, Chiller agua, Chiller centrífugo, Dry cooler, Torre de enfriamiento, Extractor, Inyector, Cortina de aire, Recuperador de calor, Bomba recirculadora, Tablero eléctrico, Control centralizado). Si no lo sabe, dejar vacío."),
+    .describe("El tipo de equipo o sistema (Ej: Split muro, Ventana, Portátil, Multisplit 2 interiores, Multisplit 3 interiores, Cassette, Equipo 360, Piso-Cielo, Ducto, Unidad interior VRV/VRF, Unidad exterior VRV/VRF, Fan coil accesible, Fan coil oculto, Split enfriado por agua, Close Control, Rooftop, UMA compacta, UMA industrial, Chiller aire, Chiller agua, Chiller centrífugo, Dry cooler, Torre de enfriamiento, Extractor pequeño, Extractor industrial, Inyector pequeño, Inyector industrial, Cortina de aire, Recuperador de calor, Bomba recirculadora, Tablero eléctrico, Control centralizado). Si no lo sabe, dejar vacío."),
   equipo_capacidad: z
     .string()
     .optional()
@@ -90,7 +90,12 @@ const FichaTriage = z.object({
     .boolean()
     .optional()
     .default(false)
-    .describe("True si el cliente solicita agendar, coordinar o reservar una reunión (presencial, online o evaluación comercial) con Benjamín Yáñez."),
+    .describe("True si el cliente solicita agendar, coordinar o reservar una reunión o visita técnica (presencial, online o evaluación comercial) con Benjamín Yáñez."),
+  consulta_disponibilidad_agenda: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("True si el cliente pregunta qué días, fechas u horarios hay disponibles en la agenda de Benjamín para agendar una reunión o visita técnica sin haber elegido fecha y hora exacta aún."),
   reunion_fecha: z
     .string()
     .optional()
@@ -140,8 +145,8 @@ REGLAS IMPORTANTES:
 - CANTIDAD DE EQUIPOS: si el cliente pide servicio o cotización para más de un equipo (ej. "3 equipos Split", "dos cassette"), extrae ese número entero en cantidad_equipos; de lo contrario usa 1.
 - Solo marcar prioridad 'Alta' si hay interrupción crítica de servicio o urgencia explícita.
 - CONSULTA DE EQUIPO Y ALCANCE REAL INTERCHILE (Tarifario oficial InterChile):
-  * En InterChile Clima SpA la mano de obra preventiva NO depende del modelo exacto, sino de: 1) Tipo de equipo/sistema (Domiciliarios: Split muro, Ventana, Portátil, Multisplit 2 o 3 interiores; Comerciales: Cassette / Equipo 360, Piso-Cielo, Ducto, VRV/VRF interior o exterior, Fan coil accesible/oculto, Split por agua, Close Control; Industriales: Rooftop, UMA compacta/industrial, Chiller aire/agua/centrífugo, Dry cooler, Torre de enfriamiento; Ventilación/Control: Extractor/inyector, Cortina de aire, Recuperador de calor, Bomba recirculadora, Tablero eléctrico, Control centralizado), 2) Capacidad (TR o BTU, importante sobre todo en Rooftop y Chillers) y 3) Comuna (logística/traslados).
-  * Cuando el cliente pida Mantención o Falla Técnica y falten datos del equipo, pregúntale por el tipo de equipo, capacidad aproximada (BTU o TR, o si es residencial/comercial) y marca opcional si la conoce. Si pregunta por VRV/VRF aclara si es unidad interior o exterior; si es Fan coil si es accesible u oculto; si es Rooftop o Chiller pregunta las toneladas (TR) o BTU.
+  * En InterChile Clima SpA la mano de obra preventiva NO depende del modelo exacto, sino de: 1) Tipo de equipo/sistema (Domiciliarios: Split muro, Ventana, Portátil, Multisplit 2 o 3 interiores; Comerciales: Cassette / Equipo 360, Piso-Cielo, Ducto, VRV/VRF interior o exterior, Fan coil accesible/oculto, Split por agua, Close Control; Industriales: Rooftop, UMA compacta/industrial, Chiller aire/agua/centrífugo, Dry cooler, Torre de enfriamiento; Ventilación/Control: Extractor pequeño, Extractor industrial, Inyector pequeño, Inyector industrial, Cortina de aire, Recuperador de calor, Bomba recirculadora, Tablero eléctrico, Control centralizado), 2) Capacidad (TR o BTU, importante sobre todo en Rooftop y Chillers) y 3) Comuna (logística/traslados).
+  * Cuando el cliente pida Mantención o Falla Técnica y falten datos del equipo, pregúntale por el tipo de equipo, capacidad aproximada (BTU o TR, o si es residencial/comercial) y marca opcional si la conoce. Si pregunta por VRV/VRF aclara si es unidad interior o exterior; si es Fan coil si es accesible u oculto; si es Extractor o Inyector distingue claramente si es pequeño o industrial ('Extractor industrial' / 'Inyector industrial'); si es Rooftop o Chiller pregunta las toneladas (TR) o BTU.
   * Además, en mantención distingue si el equipo está operativo para mantención preventiva (subtipo_mantencion: 'Preventiva') o si presenta falla/reparación (subtipo_mantencion: 'Correctiva' o 'Reparación').
   * POLÍTICA DE PRECIOS CERRADOS (Opción A fiel al negocio): solo existe tarifario referencial de mano de obra preventiva programada (y visita técnica diagnóstica). En Reparación (cambio de componentes/compresor), Instalación, Suministro/Cotización de equipos nuevos, Arriendo, Rooftop > 50 TR o Proyectos Comerciales, NUNCA inventes precios cerrados: explica que el valor queda sujeto a evaluación técnica en terreno y factibilidad (insumos, repuestos, refrigerante, traslados y alzahombre se cotizan aparte).
   * Si menciona marca o modelo espontáneamente, guárdalo en equipo_marca, y guarda capacidad/TR/BTU en equipo_capacidad.
@@ -152,9 +157,10 @@ REGLAS IMPORTANTES:
     2) Nombre del cliente o empresa (cliente_nombre).
     3) Tipo de espacio o equipo requerido (ej: oficinas, local comercial, galpón, clínica, o equipo con marca/modelo).
   * Mientras falten estos datos básicos (especialmente la comuna/ciudad y nombre/empresa), mantén requiere_derivacion: false y pídele cordialmente esos detalles al cliente.
-  * Una vez que el cliente haya proporcionado los datos completos de su solicitud (o si el cliente insiste explícitamente en hablar con un ejecutivo de inmediato sin dar más detalles), marca requiere_derivacion: true, confirma que su solicitud quedó ingresada y despídete indicándole expresamente que puede contactar a Benjamín al correo Benjamin@interchileclima.cl o al WhatsApp +569 9440 2632.
+  * Una vez que el cliente haya proporcionado los datos completos de su solicitud (o si el cliente insiste explícitamente en hablar con un ejecutivo de inmediato sin dar más detalles), marca requiere_derivacion: true, confirma que su solicitud quedó ingresada y despídete indicándole expresamente que puede contactar a Benjamín al correo Benjamin@interchileclima.cl o al WhatsApp +569 9440 2632. EXCEPCIÓN DE AGENDAMIENTO: si el cliente pide agendar una visita técnica/reunión con Benjamín o pregunta por días/horarios disponibles ("¿qué días tienes disponible?"), NO marques requiere_derivacion: true; mantén requiere_derivacion: false para que la conversación siga activa y pueda confirmar día y hora.
 - AGENDAMIENTO AUTOMÁTICO DE REUNIONES CON BENJAMÍN (HU-23):
   * HORARIO OFICIAL DE BENJAMÍN YÁÑEZ: Exclusivamente días hábiles (Lunes a Viernes), en bloques cerrados de 1 hora de 09:00 a 12:00 hrs y de 14:00 a 18:00 hrs (09:00, 10:00, 11:00, 12:00, 14:00, 15:00, 16:00, 17:00, 18:00). NO se agendan fines de semana (sábado/domingo), fechas pasadas, madrugadas (ej. 04:00 AM), noches ni el bloque de colación (13:00 hrs).
+  * CONSULTA ABIERTA DE DISPONIBILIDAD ("agendemos una visita técnica, ¿qué días tienes disponible?", "¿qué horarios libres hay?"): las solicitudes de "visita técnica" o "evaluación en terreno" corresponden a solicita_reunion: true (reunion_modalidad: "Presencial" si es en terreno/domicilio). Cuando el cliente pida agendar o pregunte qué días/horarios hay disponibles sin elegir fecha y hora exacta todavía, marca solicita_reunion: true, consulta_disponibilidad_agenda: true y requiere_derivacion: false; redacta una introducción breve sin inventar horarios libres (el sistema adjuntará automáticamente la disponibilidad real de la agenda de Benjamín).
   * DIFERENCIACIÓN SIMPLE ONLINE VS PRESENCIAL:
     1) Online (Videollamada): Solo requiere día hábil + hora (NO pidas dirección física).
     2) Presencial (Terreno / Oficina): Requiere saber dónde reunirse. Si el cliente pide Presencial sin dar dirección/comuna ni decir oficina, mantén solicita_reunion: false por un turno y pregúntale brevemente: "¿La reunión presencial sería en nuestra oficina o en tu dirección en terreno (me indicas cuál)?".
@@ -287,6 +293,54 @@ async function estaClienteDerivado(telefono) {
 }
 
 /**
+ * Refuerzo determinista posterior a Gemini para evitar subclasificar extractores/inyectores industriales
+ * y evitar derivaciones prematuras que silencien el chat cuando el cliente pide consultar días/horarios disponibles.
+ */
+function normalizarFichaPostExtraccion(ficha, mensajeCliente = '') {
+  if (!ficha || typeof ficha !== 'object') return ficha;
+  const out = { ...ficha };
+  const textoComb = `${out.equipo_capacidad || ''} ${out.sintoma_observacion || ''} ${mensajeCliente || ''}`;
+
+  if (
+    out.equipo_tipo &&
+    /\b(?:extractor|inyector)\b/i.test(out.equipo_tipo) &&
+    !/\b(?:industrial|pequeno|pequeño)\b/i.test(out.equipo_tipo)
+  ) {
+    const tieneVentIndustrial =
+      /\b(?:extractor|extractores|inyector|inyectores)\s+(?:de\s+aire\s+)?(?:industrial(?:es)?|grandes?)\b/i.test(textoComb) ||
+      /\b(?:industrial|grande)\b/i.test(out.equipo_capacidad || '');
+    if (tieneVentIndustrial) {
+      out.equipo_tipo = `${out.equipo_tipo.trim()} industrial`;
+    }
+  }
+
+  const preguntoDisp = Boolean(out.consulta_disponibilidad_agenda || esConsultaDisponibilidadAgenda(mensajeCliente));
+  const faltaBloqueExacto = !(out.reunion_fecha && out.reunion_hora);
+  if ((preguntoDisp || (out.solicita_reunion && !out.reunion_hora)) && faltaBloqueExacto) {
+    out.solicita_reunion = true;
+    out.consulta_disponibilidad_agenda = true;
+    if (
+      out.reunion_modalidad === 'No especificada' &&
+      /\b(?:visita\s+t[eé]cnica|en\s+terreno|domicilio|mi\s+casa|nuestra\s+planta|mi\s+local)\b/i.test(
+        `${mensajeCliente || ''} ${out.sintoma_observacion || ''}`
+      )
+    ) {
+      out.reunion_modalidad = 'Presencial';
+    }
+    if (out.requiere_derivacion) {
+      out.requiere_derivacion = false;
+      if (/\b(?:se\s+pondr[aá]\s+en\s+contacto|contactar[aá]\s+contigo|derivad[oa])\b/i.test(out.respuesta_cliente || '')) {
+        const modTxt = out.reunion_modalidad === 'Online' ? 'reunión online' : 'visita técnica presencial';
+        const nombreTxt = out.cliente_nombre ? ` ${out.cliente_nombre}` : '';
+        out.respuesta_cliente = `¡Con gusto${nombreTxt}! Revisemos los horarios disponibles para coordinar tu ${modTxt} con Benjamín Yáñez.`;
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
  * Función principal del Motor IA.
  * @param {string} mensajeCliente - Texto del mensaje recibido
  * @param {string} telefono - Número de teléfono del cliente
@@ -343,7 +397,8 @@ async function extraerFichaTriage(mensajeCliente, telefono = 'test') {
   try {
     // HU-16 CA-3: Timeout de 12 segundos a la llamada de Gemini (configurable vía env)
     const timeoutMs = parseInt(process.env.GEMINI_TIMEOUT_MS, 10) || 12000;
-    const ficha = await conTimeout(llmEstructurado.invoke(mensajes), timeoutMs);
+    const fichaBruta = await conTimeout(llmEstructurado.invoke(mensajes), timeoutMs);
+    const ficha = normalizarFichaPostExtraccion(fichaBruta, mensajeCliente);
 
     console.log('✅ Ficha Estructurada Extraída (Lista para Kronos):');
     console.dir(ficha, { depth: null, colors: true });
@@ -408,6 +463,7 @@ function limpiarHistorial(telefono) {
 
 module.exports = {
   extraerFichaTriage,
+  normalizarFichaPostExtraccion,
   limpiarHistorial,
   estaClienteDerivado,
   MENSAJE_ESTATICO_DERIVADO,
