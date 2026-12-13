@@ -125,18 +125,18 @@
    ```text
    Hola, quiero agendar una reunión online con Benjamín para este miércoles 16 de diciembre a las 04:00 de la mañana.
    ```
-   - **Señalar:** la IA extrae la fecha y hora, pero `src/agenda.js` **rechaza `04:00 AM`** (solo Lun–Vie `09:00–12:00 / 14:00–18:00`) y sugiere los bloques libres cercanos.
+   - **Señalar:** la IA extrae la fecha y hora, pero `src/agenda.js` **rechaza `04:00 AM`** (solo `09:00–12:00 / 14:00–18:00`, ampliado de **Lunes a Domingo** por feedback real de emergencias) y sugiere los bloques libres cercanos.
 2. Sin usar `/reset` (demostrando **memoria multi-turno**):
    ```text
    Ah disculpa, entonces déjala el miércoles 16 de diciembre a las 11:00 hrs modalidad Online.
    ```
    *(Toda la semana `miércoles 16` está limpia en `Agenda Benjamín`; si ocupas otra hora, elegir `15:00` o `16:00`).*
-3. Pasar a la pestaña **`Agenda Benjamín`** en el Dashboard (`SEMANA 14 DIC – 18 DIC`):
+3. Pasar a la pestaña **`Agenda Benjamín`** en el Dashboard (`SEMANA 14 DIC – 20 DIC` · `Lun–Dom`):
    - Mostrar la reserva ingresada desde **`WhatsApp`** el **`Mié 16 Dic 11:00`** y el bloque multi-hora **`#10 Edificio Apoquindo (14:00–16:00 · 2h)`** sincronizado desde Tickets.
-   - Demostrar **reprogramación rápida Drag & Drop** arrastrando una cita libre (o haciendo clic para ver **`Online`** vs **`Presencial`** + **`Confirmar cita`**).
+   - Demostrar **reprogramación rápida Drag & Drop** arrastrando una cita libre (o haciendo clic para ver **`Online`** vs **`Presencial`** + **`Confirmar cita`**, y mostrar en Tickets operativos el selector de técnicos por zona Santiago/Temuco).
 
 ---
 
 ## 4. Lámina 15 · Conclusiones y Cierre (`13:30 – 14:45`)
 > *"Para cerrar en términos de **calidad de ingeniería (ISO/IEC 25010)** demostrada con métricas reales: en **Eficiencia**, bajamos la primera respuesta de 4–12 horas a `~2,67 s` (`p95 = 169 ms` API y `> 99%` éxito bajo carga); en **Fiabilidad**, eliminamos al `100%` precios y marcas inventadas con arnés determinista + Opción A y logramos `0` topones de agenda (`HTTP 409`); en **Mantenibilidad**, alcanzamos `109/109` pruebas PASS con `90,38%` de cobertura de líneas; y en **Seguridad**, operamos con firma `HMAC-SHA256`, `RLS` en PostgreSQL y `0` vulnerabilidades críticas/altas.*
-> *Esto prueba que combinar IA generativa controlada con reglas deterministas fuera del prompt resuelve hoy un dolor operativo real en una pyme chilena. Muchas gracias, quedo atento a las preguntas de la comisión."*
+> *Esto prueba que combinar IA generativa controlada con reglas deterministas fuera del prompt resuelve hoy un dolor operativo real en una pyme chilena —y además ya incorporó validación en terreno con Benjamín (emergencias Lunes–Domingo, técnicos por zona Santiago/Temuco y hoja de ruta Fase 2 para ocultar precios en WhatsApp y avisar ETA de técnicos vía Meta HSM). Muchas gracias, quedo atento a las preguntas de la comisión."*
