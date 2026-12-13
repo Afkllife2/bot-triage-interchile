@@ -364,7 +364,7 @@ async function extraerFichaTriage(mensajeCliente, telefono = 'test') {
       requiere_derivacion: false,
       reunion_duracion_bloques: 1,
       opciones_botones: [],
-      respuesta_cliente: '🔄 Sesión reiniciada. ¡Hola! Bienvenido a InterChile Clima SpA. Cuéntame libremente qué equipo o servicio necesitas hoy (mantención, falla técnica, instalación, cotización o agendar reunión con Benjamín).',
+      respuesta_cliente: '🔄 Sesión reiniciada. ¡Hola! Bienvenido a InterChile Clima SpA. Cuéntame libremente qué servicios necesitas hoy (mantención, falla técnica, instalación o cotización).',
     };
   }
 

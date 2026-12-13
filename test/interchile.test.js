@@ -157,4 +157,11 @@ describe("Unit Tests - Brain (Gemini Triage IA + LangChain Sprint 2)", () => {
         expect(fichaCorregida.reunion_modalidad).toBe("Presencial");
         expect(fichaCorregida.respuesta_cliente).not.toContain("se pondrá en contacto contigo");
     });
+
+    test("Comando /reset entrega bienvenida comercial directa enfocada en servicios", async () => {
+        const resReset = await extraerFichaTriage("/reset", "56955551234");
+        expect(resReset._noPersistir).toBe(true);
+        expect(resReset.respuesta_cliente).toContain("qué servicios necesitas hoy");
+        expect(resReset.respuesta_cliente).not.toContain("agendar reunión con Benjamín");
+    });
 });
