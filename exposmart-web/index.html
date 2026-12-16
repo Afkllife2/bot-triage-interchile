@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agente Autónomo InterChile · ExpoSmart 2026</title>
+  <meta name="description" content="Agente Autónomo de Triage Comercial en WhatsApp, Cotización PDF y Agenda Inteligente para InterChile Clima SpA. ExpoSmart 2026 — UNAB." />
+  <link rel="icon" type="image/png" href="./assets/img/logo-interchile.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
+</head>
+<body>
+  <!-- =========================================================
+       BARRA DE NAVEGACIÓN LIMPIA
+       ========================================================= -->
+  <header class="site-header" id="top">
+    <div class="container nav-inner">
+      <a href="#top" class="brand-lockup" aria-label="Inicio Agente InterChile">
+        <img src="./assets/img/logo-interchile.png" alt="Logo InterChile Clima SpA" class="brand-logo" />
+        <span class="brand-name">
+          <strong>InterChile Triage IA</strong>
+          <small>ExpoSmart 2026</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Secciones">
+        <a href="#demo">Demo</a>
+        <a href="#problema">Problema</a>
+        <a href="#objetivos">Objetivos</a>
+        <a href="#solucion">Solución</a>
+        <a href="#galeria">Galería</a>
+        <a href="#equipo">Equipo</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="https://wa.me/56972352751?text=Hola%20InterChile%2C%20vengo%20de%20ExpoSmart%202026" target="_blank" rel="noopener noreferrer" class="btn-nav">
+          Probar WhatsApp
+        </a>
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Abrir menú" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-menu" id="mobileMenu" hidden>
+      <a href="#demo">Demo en Video</a>
+      <a href="#problema">El Problema</a>
+      <a href="#objetivos">Objetivos</a>
+      <a href="#solucion">Funcionalidades y Stack</a>
+      <a href="#galeria">Galería</a>
+      <a href="#equipo">Equipo y Prueba Live</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- =========================================================
+         HERO BANNER LIMPIO Y DIRECTO
+         ========================================================= -->
+    <section class="hero">
+      <div class="container hero-center">
+        <div class="hero-logo-card">
+          <img src="./assets/img/logo-interchile.png" alt="InterChile Clima SpA" />
+        </div>
+
+        <span class="hero-pill">ExpoSmart 2026 &middot; 02 de Diciembre &middot; Auditorio Rojo</span>
+
+        <h1>Agente Autónomo InterChile</h1>
+
+        <p class="hero-subtitle">
+          Atención comercial 24/7 por WhatsApp, cotización referencial en PDF y agendamiento sin topones para
+          <strong>InterChile Clima SpA</strong>.
+        </p>
+
+        <div class="hero-actions">
+          <a href="#demo" class="btn btn-white">Ver Demo del Flujo</a>
+          <a href="https://wa.me/56972352751?text=Hola%2C%20necesito%20mantenci%C3%B3n%20para%20mi%20Split%20Daikin%20en%20Providencia" target="_blank" rel="noopener noreferrer" class="btn btn-outline-white">
+            Probar en WhatsApp (+56 9 7235 2751)
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         1. DEMOSTRACIÓN EN VIDEO DEL FLUJO COMPLETO
+         ========================================================= -->
+    <section class="section section-tint" id="demo">
+      <div class="container">
+        <div class="section-head">
+          <h2>Demostración del Flujo</h2>
+          <p>
+            Mira en segundos cómo el sistema atiende por WhatsApp, protege el catálogo, emite el PDF corporativo y agenda en el Dashboard.
+          </p>
+        </div>
+
+        <div class="video-frame">
+          <video id="demoVideo" controls autoplay muted loop playsinline poster="./assets/img/dashboard-negocio-qa.png?v=5">
+            <source src="./assets/video/demo-interchile.mp4?v=5" type="video/mp4" />
+            <source src="./assets/video/demo-interchile.webm?v=5" type="video/webm" />
+            Tu navegador no soporta video HTML5.
+          </video>
+        </div>
+
+        <div class="flow-steps">
+          <div class="flow-step">
+            <span>1</span>
+            <p>Cliente escribe natural por WhatsApp</p>
+          </div>
+          <div class="flow-step">
+            <span>2</span>
+            <p>IA + Arnés validan equipo y calculan CLP</p>
+          </div>
+          <div class="flow-step">
+            <span>3</span>
+            <p>Se genera Ficha PDF y cita en Dashboard</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         2. DESCRIPCIÓN: PROBLEMA Y SOLUCIÓN EN CORTO
+         ========================================================= -->
+    <section class="section" id="problema">
+      <div class="container">
+        <div class="section-head">
+          <h2>El Problema que Resolvemos</h2>
+          <p>Más del 80% de las solicitudes y urgencias técnicas en InterChile ingresan por WhatsApp.</p>
+        </div>
+
+        <div class="cards-3">
+          <article class="simple-card border-brand">
+            <div class="icon-circle bg-brand-soft" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+            <h3>Demoras de 4 a 12 horas</h3>
+            <p>Las consultas fuera de horario hábil quedaban esperando hasta el día siguiente.</p>
+          </article>
+
+          <article class="simple-card border-blue">
+            <div class="icon-circle bg-blue-soft" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M9 15h6"/></svg>
+            </div>
+            <h3>15 a 40 min de filtro manual</h3>
+            <p>Cada ejecutivo debía pedir equipo, marca, comuna y urgencia mensaje por mensaje.</p>
+          </article>
+
+          <article class="simple-card border-green">
+            <div class="icon-circle bg-green-soft" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3>Riesgo de errores y topones</h3>
+            <p>Sin reglas fijas se podían inventar precios/modelos o duplicar horas de reunión.</p>
+          </article>
+        </div>
+
+        <div class="solution-strip">
+          <strong>Nuestra solución:</strong> La IA conversa con naturalidad para entender al cliente, pero un motor determinista en servidor valida el catálogo, calcula IVA 19%, genera el PDF y bloquea choques horarios.
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3. OBJETIVOS GENERAL Y ESPECÍFICOS
+         ========================================================= -->
+    <section class="section section-tint" id="objetivos">
+      <div class="container">
+        <div class="section-head">
+          <h2>Objetivos del Proyecto</h2>
+          <p>Validados directamente con la gerencia comercial de InterChile Clima SpA.</p>
+        </div>
+
+        <div class="general-goal">
+          <span class="goal-tag">OBJETIVO GENERAL</span>
+          <p>
+            Implementar un agente autónomo en la nube 24/7 para triage comercial por WhatsApp, cotización referencial en PDF y agenda sin topones, evitando alucinaciones técnicas y cumpliendo atributos de calidad ISO/IEC 25010.
+          </p>
+        </div>
+
+        <div class="objectives-4">
+          <article class="kpi-card">
+            <strong class="text-blue">~2,67 s</strong>
+            <span>OE-1 · Triage 24/7</span>
+            <p>Atención continua en 7 servicios bajo la meta de 4,0 s por turno.</p>
+          </article>
+
+          <article class="kpi-card">
+            <strong class="text-green">96,9%</strong>
+            <span>OE-2 · Arnés Kronos</span>
+            <p>Cobertura de validación contra catálogo (<strong>15/15</strong> pruebas PASS).</p>
+          </article>
+
+          <article class="kpi-card">
+            <strong class="text-brand">&lt; 5 ms</strong>
+            <span>OE-3 · Cotizador + PDF</span>
+            <p>Cálculo CLP + IVA fuera de la IA y ficha PDF (<strong>98,5%</strong> cobertura).</p>
+          </article>
+
+          <article class="kpi-card">
+            <strong class="text-navy">HTTP 409</strong>
+            <span>OE-4 · Agenda y Calidad</span>
+            <p>Bloqueo horario anti-topón y <strong>91,58%</strong> cobertura de líneas en Jest.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         4. CARACTERÍSTICAS Y TECNOLOGÍAS
+         ========================================================= -->
+    <section class="section" id="solucion">
+      <div class="container">
+        <div class="section-head">
+          <h2>Funcionalidades y Tecnologías</h2>
+          <p>Construido por capas simples y auditables para operar en producción 24/7.</p>
+        </div>
+
+        <div class="cards-3">
+          <article class="mini-feature">
+            <h3>WhatsApp Oficial 24/7</h3>
+            <p>Diálogo fluido multi-turno sin menús rígidos y derivación silenciosa a humano.</p>
+          </article>
+          <article class="mini-feature">
+            <h3>Escudo Anti-Alucinación</h3>
+            <p>Marca o repuesto no catalogado se reemplaza por <code>[dato por confirmar]</code>.</p>
+          </article>
+          <article class="mini-feature">
+            <h3>Cotizador + Ficha PDF</h3>
+            <p>Calcula Neto + IVA 19% y entrega binario <code>%PDF-1.4</code> en 1 clic.</p>
+          </article>
+          <article class="mini-feature">
+            <h3>Agenda Online y Presencial</h3>
+            <p>Reglas Lun–Vie, cita inicial <code>ingresada</code> y distinción Meet vs. dirección/oficina.</p>
+          </article>
+          <article class="mini-feature">
+            <h3>Dashboard Negocio + QA</h3>
+            <p>KPIs comerciales arriba y panel técnico ISO 25010 colapsable abajo.</p>
+          </article>
+          <article class="mini-feature">
+            <h3>Seguridad y Carga Verificada</h3>
+            <p>HMAC-SHA256, Bearer Token, <strong>87/87</strong> tests PASS y carga <strong>N=50</strong> en 169 ms p95.</p>
+          </article>
+        </div>
+
+        <div class="tech-pills" aria-label="Tecnologías utilizadas">
+          <div class="tech-pill"><strong>Node.js + Express</strong><span>Backend API</span></div>
+          <div class="tech-pill"><strong>Gemini 2.5 Flash</strong><span>Motor IA</span></div>
+          <div class="tech-pill"><strong>LangChain + Zod</strong><span>Esquema estricto</span></div>
+          <div class="tech-pill"><strong>WhatsApp Cloud API</strong><span>Canal v21.0</span></div>
+          <div class="tech-pill"><strong>Supabase PostgreSQL</strong><span>Base SSL + Locks</span></div>
+          <div class="tech-pill"><strong>PDF Nativo</strong><span>Binario %PDF-1.4</span></div>
+          <div class="tech-pill"><strong>Render Cloud SSL</strong><span>Hosting 24/7</span></div>
+          <div class="tech-pill"><strong>Jest + Supertest</strong><span>Calidad QA</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         5. GALERÍA DE IMÁGENES (CLIC PARA AMPLIAR)
+         ========================================================= -->
+    <section class="section section-tint" id="galeria">
+      <div class="container">
+        <div class="section-head">
+          <h2>Galería del Sistema</h2>
+          <p>Haz clic en cualquier captura o diagrama para verlo en tamaño completo.</p>
+        </div>
+
+        <div class="gallery-grid">
+          <figure class="gallery-card" data-caption="Dashboard Operativo en Render: KPIs comerciales arriba y panel QA ISO/IEC 25010 desplegable.">
+            <img src="./assets/img/dashboard-negocio-qa.png?v=3" alt="Dashboard web de InterChile" loading="lazy" />
+            <figcaption>Dashboard Operativo + QA</figcaption>
+          </figure>
+
+          <figure class="gallery-card" data-caption="Calendario de Benjamín: validación horaria Lun–Vie, Online vs Presencial y bloqueo 409.">
+            <img src="./assets/img/calendario-benjamin.png?v=3" alt="Calendario de reuniones InterChile" loading="lazy" />
+            <figcaption>Agenda Comercial Benjamín</figcaption>
+          </figure>
+
+          <figure class="gallery-card" data-caption="Ficha PDF generada en memoria en menos de 5 ms con el formato oficial de InterChile Clima SpA.">
+            <img src="./assets/img/ficha-pdf-oficial.jpg" alt="Ficha PDF oficial InterChile" loading="lazy" />
+            <figcaption>Ficha Corporativa %PDF-1.4</figcaption>
+          </figure>
+
+          <figure class="gallery-card gallery-card-dark" data-caption="Atención real en WhatsApp Oficial (+56 9 7235 2751): lenguaje natural y cotización referencial Folio #1 ($53.550 CLP).">
+            <img src="./assets/img/whatsapp-triage-live.png?v=4" alt="WhatsApp oficial de InterChile con cotización Folio 1" loading="lazy" />
+            <figcaption>WhatsApp Oficial en Vivo</figcaption>
+          </figure>
+
+          <figure class="gallery-card" data-caption="Topología productiva UML en Render, Supabase AWS, Gemini 2.5 y Meta Cloud API.">
+            <img src="./assets/img/arquitectura-despliegue.png" alt="Diagrama de despliegue en la nube" loading="lazy" />
+            <figcaption>Arquitectura Cloud SSL</figcaption>
+          </figure>
+
+          <figure class="gallery-card" data-caption="Diagrama de secuencia integrativo end-to-end con controles HMAC 401 y Agenda 409.">
+            <img src="./assets/img/secuencia-e2e.png" alt="Diagrama de secuencia E2E" loading="lazy" />
+            <figcaption>Secuencia Completa E2E</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         6. EQUIPO Y ENLACES DEL PROYECTO
+         ========================================================= -->
+    <section class="section" id="equipo">
+      <div class="container">
+        <div class="section-head">
+          <h2>Equipo y Contraparte</h2>
+          <p>Proyecto de Título INSW422 — Universidad Andrés Bello.</p>
+        </div>
+
+        <div class="team-grid">
+          <article class="team-card">
+            <div class="avatar avatar-blue">CG</div>
+            <h3>Carlos Gabriel González Salgado</h3>
+            <span class="role">Estudiante Desarrollador · UNAB</span>
+            <p>Arquitectura, bot WhatsApp IA, arneses Kronos, cotizador PDF, agenda y Dashboard.</p>
+          </article>
+
+          <article class="team-card">
+            <div class="avatar avatar-brand">BY</div>
+            <h3>Benjamín Yáñez Lasalvia</h3>
+            <span class="role">Contraparte Real · InterChile Clima SpA</span>
+            <p>Gerente Comercial y de Operaciones. Validación de negocio, tarifas y formato PDF.</p>
+          </article>
+
+          <article class="team-card">
+            <div class="avatar avatar-green">UNAB</div>
+            <h3>Prof. Sarita González Catalán &amp; Prof. Matías Vargas Marín</h3>
+            <span class="role">Comisión Docente INSW422</span>
+            <p>Guía metodológica (Scrum / ISO 25010) y guía técnico (Arquitectura / ADRs).</p>
+          </article>
+        </div>
+
+        <div class="cta-box">
+          <div>
+            <h3>¿Quieres probarlo ahora mismo?</h3>
+            <p>Escríbele directo al WhatsApp oficial o explora el código y evidencias en GitHub.</p>
+          </div>
+          <div class="cta-buttons">
+            <a href="https://wa.me/56972352751?text=Hola%2C%20quiero%20cotizar%20un%20servicio%20Split%20Daikin" target="_blank" rel="noopener noreferrer" class="btn btn-brand">
+              WhatsApp +56 9 7235 2751
+            </a>
+            <a href="https://github.com/Afkllife2/bot-verificador-x-prototipo" target="_blank" rel="noopener noreferrer" class="btn btn-dark-outline">
+              Ver GitHub
+            </a>
+            <a href="https://bot-triage-interchile.onrender.com/dashboard" target="_blank" rel="noopener noreferrer" class="btn btn-dark-outline" title="Requiere token Bearer corporativo de InterChile">
+              Dashboard (Solo Equipo)
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>Agente Autónomo InterChile Clima SpA</strong> &middot; ExpoSmart 2026 &middot; Universidad Andrés Bello</p>
+      <a href="#top" class="back-top">&uarr; Subir</a>
+    </div>
+  </footer>
+
+  <!-- Lightbox simple -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Imagen ampliada">
+    <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Cerrar">&times;</button>
+    <div class="lightbox-inner">
+      <img id="lightboxImg" src="" alt="" />
+      <p id="lightboxCaption"></p>
+    </div>
+  </div>
+
+  <script src="./app.js?v=4"></script>
+</body>
+</html>
